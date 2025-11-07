@@ -1,9 +1,9 @@
-import { hex_to_array } from "../utils/bytes.mjs";
+import { hex_to_array } from "./bytes.mjs";
 
 /**
  *
  * @param {string|Uint8Array<ArrayBuffer>} s
- * @returns {import("./ed25519.types.js").Key}
+ * @returns {import("../lib-ed25519/ed25519.types.js").Key}
  */
 export function hex_to_key(s) {
   if (!s) {

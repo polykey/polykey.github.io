@@ -74,3 +74,18 @@ export function hex_to_array(hex, isReversed = false) {
   const values = !isReversed ? m : [...m].reverse();
   return new Uint8Array(values.map((x) => parseInt(x, 16)));
 }
+
+/**
+ * @param  {...Uint8Array<ArrayBuffer>} buffers
+ * @returns {Uint8Array<ArrayBuffer>}
+ */
+export function joinBuffers(...buffers) {
+  const totalLength = buffers.reduce((sum, buf) => sum + buf.length, 0);
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const buf of buffers) {
+    result.set(buf, offset);
+    offset += buf.length;
+  }
+  return result;
+}

@@ -1,5 +1,5 @@
 import { MultisigWallet } from "../lib-multisig/MultisigWallet.mjs";
-import { array_to_hex } from "../utils/bytes.mjs";
+import { array_to_hex, joinBuffers } from "../utils/bytes.mjs";
 
 const LS_KEY_WALLET_PREFIX = "multisig_wallet_data_";
 
@@ -18,13 +18,36 @@ const LS_KEY_WALLET_PREFIX = "multisig_wallet_data_";
  * */
 
 /**
- *
- * @param {Uint8Array<ArrayBuffer>} data
+ * PBKDF2(SHA-256) -> AES-GCM 256-bit CryptoKey
  * @param {string} password
+ * @returns {Promise<CryptoKey>}
  */
-export function encrypt(data, password) {
-  throw new Error("Not implemented");
-  return data;
+async function deriveAesGcmKey(password) {
+  const enc = new TextEncoder();
+
+  const salt = enc.encode("polykey_salt");
+  const iterations = 1000;
+
+  const pwKey = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(password),
+    { name: "PBKDF2" },
+    false,
+    ["deriveKey"]
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt,
+      iterations,
+    },
+    pwKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
 }
 
 /**
@@ -32,9 +55,34 @@ export function encrypt(data, password) {
  * @param {Uint8Array<ArrayBuffer>} data
  * @param {string} password
  */
-export function decrypt(data, password) {
-  throw new Error("Not implemented");
-  return data;
+export async function encrypt(data, password) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveAesGcmKey(password);
+
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data)
+  );
+
+  return joinBuffers(iv, ct);
+}
+
+/**
+ *
+ * @param {Uint8Array<ArrayBuffer>} data
+ * @param {string} password
+ */
+export async function decrypt(data, password) {
+  const key = await deriveAesGcmKey(password);
+
+  const iv = data.slice(0, 12);
+  const ct = data.slice(12);
+
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ct
+  );
+  return new Uint8Array(decrypted);
 }
 
 /**
@@ -43,7 +91,7 @@ export function decrypt(data, password) {
  * @param {string} createdAt
  * @param {string} encryptionKey
  */
-export function getWalletMeta(wallet, createdAt, encryptionKey) {
+export async function getWalletMeta(wallet, createdAt, encryptionKey) {
   const walletDataJson = JSON.stringify(wallet.export());
   return {
     name: wallet.name,
@@ -52,7 +100,9 @@ export function getWalletMeta(wallet, createdAt, encryptionKey) {
     roundsNeeded: wallet._m_signers.length - wallet._m_threshold + 1 + 1,
     totalSigners: wallet._m_signers.length,
     pubSpendKey: array_to_hex(wallet.pubSpendKey),
-    data: array_to_str(encrypt(str_to_array(walletDataJson), encryptionKey)),
+    data: array_to_str(
+      await encrypt(str_to_array(walletDataJson), encryptionKey)
+    ),
     createdAt,
     isNonEmptyPassword: encryptionKey.length > 0,
     isRamOnly: false,
@@ -65,11 +115,15 @@ export function getWalletMeta(wallet, createdAt, encryptionKey) {
  * @param {string} createdAt
  * @param {string} encryptionKey
  */
-export function saveWalletToLocalStorage(wallet, createdAt, encryptionKey) {
+export async function saveWalletToLocalStorage(
+  wallet,
+  createdAt,
+  encryptionKey
+) {
   const key = LS_KEY_WALLET_PREFIX + array_to_hex(wallet.pubSpendKey);
 
   /** @type {WalletLocalstorage} */
-  const dataToStore = getWalletMeta(wallet, createdAt, encryptionKey);
+  const dataToStore = await getWalletMeta(wallet, createdAt, encryptionKey);
 
   localStorage.setItem(key, JSON.stringify(dataToStore));
 }
@@ -113,8 +167,8 @@ export function str_to_array(str) {
  * @param {Pick<WalletLocalstorage, "data">} metadata
  * @param {string} encryptionKey
  */
-export function loadWalletFromMetadata(metadata, encryptionKey) {
-  const decrypted = decrypt(str_to_array(metadata.data), encryptionKey);
+export async function loadWalletFromMetadata(metadata, encryptionKey) {
+  const decrypted = await decrypt(str_to_array(metadata.data), encryptionKey);
   const walletDataJson = array_to_str(decrypted);
   const walletData = JSON.parse(walletDataJson);
   return new MultisigWallet(walletData);

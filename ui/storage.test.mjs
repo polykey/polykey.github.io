@@ -22,25 +22,30 @@ const storage = {
 };
 /** @type {any} */ (globalThis).localStorage = storage;
 describe("Storage module", () => {
-  test("No encryption key", async () => {
-    const wallet = new MultisigWallet({
-      name: "Test Wallet",
-      privSpendKey: walletNameToPrivViewKey("Spend", 1),
-      privViewKey: walletNameToPrivViewKey("Test Wallet", 1),
-      r_secret_base: walletNameToPrivViewKey("Nonce", 1),
+  for (const password of ["", "some_password"]) {
+    test(`Password=${password}`, async () => {
+      const wallet = new MultisigWallet({
+        name: "Test Wallet",
+        privSpendKey: walletNameToPrivViewKey("Spend", 1),
+        privViewKey: walletNameToPrivViewKey("Test Wallet", 1),
+        r_secret_base: walletNameToPrivViewKey("Nonce", 1),
+      });
+
+      await saveWalletToLocalStorage(
+        wallet,
+        new Date().toISOString(),
+        password
+      );
+
+      const metas = loadWalletsFromLocalStorage();
+      assert.strictEqual(metas.length, 1);
+      const meta = metas[0];
+      assert.strictEqual(meta.name, "Test Wallet");
+
+      const loaded = await loadWalletFromMetadata(meta, password);
+      assert.strictEqual(loaded.name, wallet.name);
+      assert.deepStrictEqual(loaded.privSpendKey, wallet.privSpendKey);
+      assert.deepStrictEqual(loaded.privViewKey, wallet.privViewKey);
     });
-
-    saveWalletToLocalStorage(wallet, new Date().toISOString(), "");
-
-    const metas = loadWalletsFromLocalStorage();
-    assert.strictEqual(metas.length, 1);
-    const meta = metas[0];
-    assert.strictEqual(meta.name, "Test Wallet");
-    assert.strictEqual(meta.name, "Test Wallet");
-
-    const loaded = loadWalletFromMetadata(meta, "");
-    assert.strictEqual(loaded.name, wallet.name);
-    assert.deepStrictEqual(loaded.privSpendKey, wallet.privSpendKey);
-    assert.deepStrictEqual(loaded.privViewKey, wallet.privViewKey);
-  });
+  }
 });

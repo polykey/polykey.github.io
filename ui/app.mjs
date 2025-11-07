@@ -63,55 +63,51 @@ export function App() {
     );
   };
 
-  const onUploadClick = () => {
-    pickFile(".multisigwalletexport")
-      .then((file) => {
-        return file.arrayBuffer();
-      })
-      .then((buffer) => {
-        let wallet;
-        let password = "";
-        while (true) {
-          try {
-            wallet = loadWalletFromMetadata(
-              {
-                data: array_to_str(new Uint8Array(buffer)),
-              },
-              password
-            );
-            break;
-          } catch (e) {
-            console.error("Failed to load wallet from backup:", e);
-          }
-          const passwordPrompt = prompt("Enter wallet password :", "");
-          if (passwordPrompt === null) {
-            return;
-          }
-          password = passwordPrompt;
-        }
+  const onUploadClick = async () => {
+    const file = await pickFile(".multisigwalletexport");
+    const buffer = await file.arrayBuffer();
 
-        if (
-          wallets.find(
-            (w) => w.pubSpendKey === array_to_hex(wallet.pubSpendKey)
-          )
-        ) {
-          alert("Error: wallet with such key already exists");
-          return;
-        }
-        const isRamOnly = !confirm("Save wallet to local storage?");
-        const createdAt = new Date().toISOString();
-        setWallets((old) => [
-          ...old,
+    let wallet;
+    let password = "";
+    while (true) {
+      try {
+        wallet = await loadWalletFromMetadata(
           {
-            ...getWalletMeta(wallet, createdAt, password),
-            encryptionPassword: password,
-            isRamOnly,
+            data: array_to_str(new Uint8Array(buffer)),
           },
-        ]);
-        if (!isRamOnly) {
-          saveWalletToLocalStorage(wallet, createdAt, password);
-        }
-      });
+          password
+        );
+        break;
+      } catch (e) {
+        console.error("Failed to load wallet from backup:", e);
+      }
+      const passwordPrompt = prompt("Enter wallet password :", "");
+      if (passwordPrompt === null) {
+        return;
+      }
+      password = passwordPrompt;
+    }
+
+    if (
+      wallets.find((w) => w.pubSpendKey === array_to_hex(wallet.pubSpendKey))
+    ) {
+      alert("Error: wallet with such key already exists");
+      return;
+    }
+    const isRamOnly = !confirm("Save wallet to local storage?");
+    const createdAt = new Date().toISOString();
+    const newMeta = await getWalletMeta(wallet, createdAt, password);
+    setWallets((old) => [
+      ...old,
+      {
+        ...newMeta,
+        encryptionPassword: password,
+        isRamOnly,
+      },
+    ]);
+    if (!isRamOnly) {
+      saveWalletToLocalStorage(wallet, createdAt, password);
+    }
   };
 
   if (currentWalletIndex >= 0) {
@@ -130,28 +126,35 @@ export function App() {
         onCancelClick=${onWalletExit}
         onDownloadClick=${onDownloadClick}
         onNextClick=${(/** @type {MultisigWallet} */ newWallet) => {
-          setWallets((old) =>
-            old.map((w, i) =>
-              i === currentWalletIndex
-                ? {
-                    ...getWalletMeta(
-                      newWallet,
-                      walletInfo.createdAt,
-                      walletInfo.encryptionPassword
-                    ),
-                    isRamOnly: walletInfo.isRamOnly,
-                    encryptionPassword: walletInfo.encryptionPassword,
-                  }
-                : w
-            )
-          );
-          if (walletInfo.isRamOnly === false) {
-            saveWalletToLocalStorage(
-              newWallet,
-              walletInfo.createdAt,
-              walletInfo.encryptionPassword
-            );
-          }
+          (async () => {
+            /** @type {typeof wallets} */
+            const newWallets = [];
+            for (let i = 0; i < wallets.length; i++) {
+              if (i === currentWalletIndex) {
+                const newMeta = await getWalletMeta(
+                  newWallet,
+                  walletInfo.createdAt,
+                  walletInfo.encryptionPassword
+                );
+                newWallets.push({
+                  ...newMeta,
+                  isRamOnly: walletInfo.isRamOnly,
+                  encryptionPassword: walletInfo.encryptionPassword,
+                });
+              } else {
+                newWallets.push(wallets[i]);
+              }
+            }
+            setWallets(newWallets);
+
+            if (walletInfo.isRamOnly === false) {
+              await saveWalletToLocalStorage(
+                newWallet,
+                walletInfo.createdAt,
+                walletInfo.encryptionPassword
+              );
+            }
+          })();
         }}
       />`;
     } else {
@@ -289,15 +292,21 @@ export function App() {
                     );
                     return;
                   }
-                  setWallets((old) => [
-                    ...old,
-                    {
-                      ...getWalletMeta(_demoWallet, createdAt, ""),
-                      encryptionPassword: "",
-                    },
-                  ]);
-                  saveWalletToLocalStorage(_demoWallet, createdAt, "");
-                  return;
+                  (async () => {
+                    const newMeta = await getWalletMeta(
+                      _demoWallet,
+                      createdAt,
+                      ""
+                    );
+                    setWallets((old) => [
+                      ...old,
+                      {
+                        ...newMeta,
+                        encryptionPassword: "",
+                      },
+                    ]);
+                    saveWalletToLocalStorage(_demoWallet, createdAt, "");
+                  })();
                 }
 
                 setState("init-wizard");
@@ -332,18 +341,26 @@ export function App() {
         setState("main");
         const createdAt = new Date().toISOString();
 
-        setWallets((old) => [
-          ...old,
-          {
-            ...getWalletMeta(newWallet, createdAt, encryptionPassword),
-            encryptionPassword,
-            isRamOnly,
-          },
-        ]);
-        setCurrentWalletIndex(wallets.length);
-        if (!isRamOnly) {
-          saveWalletToLocalStorage(newWallet, createdAt, encryptionPassword);
-        }
+        getWalletMeta(newWallet, createdAt, encryptionPassword).then(
+          (newMeta) => {
+            setWallets((old) => [
+              ...old,
+              {
+                ...newMeta,
+                encryptionPassword,
+                isRamOnly,
+              },
+            ]);
+            setCurrentWalletIndex(wallets.length);
+            if (!isRamOnly) {
+              saveWalletToLocalStorage(
+                newWallet,
+                createdAt,
+                encryptionPassword
+              );
+            }
+          }
+        );
       }}
     />`;
   } else {

@@ -1,0 +1,22 @@
+{
+  "name": "polykey",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "build": "tsc --noEmit",
+    "start": "http-server -c-1 ."
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@types/node": "^24.5.1",
+    "http-server": "^14.1.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "htm": "^3.1.1",
+    "preact": "^10.27.2"
+  }
+}

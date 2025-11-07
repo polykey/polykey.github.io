@@ -71,7 +71,7 @@ export function App() {
     let password = "";
     while (true) {
       try {
-        wallet = await loadWalletFromMetadata(
+        wallet = loadWalletFromMetadata(
           {
             data: array_to_str(new Uint8Array(buffer)),
           },
@@ -96,7 +96,7 @@ export function App() {
     }
     const isRamOnly = !confirm("Save wallet to local storage?");
     const createdAt = new Date().toISOString();
-    const newMeta = await getWalletMeta(wallet, createdAt, password);
+    const newMeta = getWalletMeta(wallet, createdAt, password);
     setWallets((old) => [
       ...old,
       {
@@ -126,35 +126,33 @@ export function App() {
         onCancelClick=${onWalletExit}
         onDownloadClick=${onDownloadClick}
         onNextClick=${(/** @type {MultisigWallet} */ newWallet) => {
-          (async () => {
-            /** @type {typeof wallets} */
-            const newWallets = [];
-            for (let i = 0; i < wallets.length; i++) {
-              if (i === currentWalletIndex) {
-                const newMeta = await getWalletMeta(
-                  newWallet,
-                  walletInfo.createdAt,
-                  walletInfo.encryptionPassword
-                );
-                newWallets.push({
-                  ...newMeta,
-                  isRamOnly: walletInfo.isRamOnly,
-                  encryptionPassword: walletInfo.encryptionPassword,
-                });
-              } else {
-                newWallets.push(wallets[i]);
-              }
-            }
-            setWallets(newWallets);
-
-            if (walletInfo.isRamOnly === false) {
-              await saveWalletToLocalStorage(
+          /** @type {typeof wallets} */
+          const newWallets = [];
+          for (let i = 0; i < wallets.length; i++) {
+            if (i === currentWalletIndex) {
+              const newMeta = getWalletMeta(
                 newWallet,
                 walletInfo.createdAt,
                 walletInfo.encryptionPassword
               );
+              newWallets.push({
+                ...newMeta,
+                isRamOnly: walletInfo.isRamOnly,
+                encryptionPassword: walletInfo.encryptionPassword,
+              });
+            } else {
+              newWallets.push(wallets[i]);
             }
-          })();
+          }
+          setWallets(newWallets);
+
+          if (walletInfo.isRamOnly === false) {
+            saveWalletToLocalStorage(
+              newWallet,
+              walletInfo.createdAt,
+              walletInfo.encryptionPassword
+            );
+          }
         }}
       />`;
     } else {
@@ -292,21 +290,15 @@ export function App() {
                     );
                     return;
                   }
-                  (async () => {
-                    const newMeta = await getWalletMeta(
-                      _demoWallet,
-                      createdAt,
-                      ""
-                    );
-                    setWallets((old) => [
-                      ...old,
-                      {
-                        ...newMeta,
-                        encryptionPassword: "",
-                      },
-                    ]);
-                    saveWalletToLocalStorage(_demoWallet, createdAt, "");
-                  })();
+                  const newMeta = getWalletMeta(_demoWallet, createdAt, "");
+                  setWallets((old) => [
+                    ...old,
+                    {
+                      ...newMeta,
+                      encryptionPassword: "",
+                    },
+                  ]);
+                  saveWalletToLocalStorage(_demoWallet, createdAt, "");
                 }
 
                 setState("init-wizard");
@@ -325,7 +317,7 @@ export function App() {
   } else if (state === "init-wizard") {
     return html`<${SetupView}
       onBackClick=${() => setState("main")}
-      onNextClick=${(
+      onNextClick="${(
         /** @type {MultisigWallet} */ newWallet,
         /** @type {boolean} */ isRamOnly,
         /** @type {string} */ encryptionPassword
@@ -341,27 +333,21 @@ export function App() {
         setState("main");
         const createdAt = new Date().toISOString();
 
-        getWalletMeta(newWallet, createdAt, encryptionPassword).then(
-          (newMeta) => {
-            setWallets((old) => [
-              ...old,
-              {
-                ...newMeta,
-                encryptionPassword,
-                isRamOnly,
-              },
-            ]);
-            setCurrentWalletIndex(wallets.length);
-            if (!isRamOnly) {
-              saveWalletToLocalStorage(
-                newWallet,
-                createdAt,
-                encryptionPassword
-              );
-            }
-          }
-        );
-      }}
+        const newMeta = getWalletMeta(newWallet, createdAt, encryptionPassword);
+
+        setWallets((old) => [
+          ...old,
+          {
+            ...newMeta,
+            encryptionPassword,
+            isRamOnly,
+          },
+        ]);
+        setCurrentWalletIndex(wallets.length);
+        if (!isRamOnly) {
+          saveWalletToLocalStorage(newWallet, createdAt, encryptionPassword);
+        }
+      }}"
     />`;
   } else {
     return assertNever(state);

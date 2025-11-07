@@ -55,7 +55,7 @@ async function deriveAesGcmKey(password) {
  * @param {Uint8Array<ArrayBuffer>} data
  * @param {string} password
  */
-export async function encrypt(data, password) {
+async function encrypt(data, password) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveAesGcmKey(password);
 
@@ -71,7 +71,7 @@ export async function encrypt(data, password) {
  * @param {Uint8Array<ArrayBuffer>} data
  * @param {string} password
  */
-export async function decrypt(data, password) {
+async function decrypt(data, password) {
   const key = await deriveAesGcmKey(password);
 
   const iv = data.slice(0, 12);
@@ -86,12 +86,27 @@ export async function decrypt(data, password) {
 }
 
 /**
+ * @param {Uint8Array<ArrayBuffer>} data
+ * @param {string} password
+ */
+export function encrypt_noop_todo(data, password) {
+  // TODO: Use pgp crypto?
+  return data;
+}
+/**
+ * @param {Uint8Array<ArrayBuffer>} data
+ * @param {string} password
+ */
+export function decrypt_noop_todo(data, password) {
+  return data;
+}
+/**
  *
  * @param {MultisigWallet} wallet
  * @param {string} createdAt
  * @param {string} encryptionKey
  */
-export async function getWalletMeta(wallet, createdAt, encryptionKey) {
+export function getWalletMeta(wallet, createdAt, encryptionKey) {
   const walletDataJson = JSON.stringify(wallet.export());
   return {
     name: wallet.name,
@@ -101,7 +116,7 @@ export async function getWalletMeta(wallet, createdAt, encryptionKey) {
     totalSigners: wallet._m_signers.length,
     pubSpendKey: array_to_hex(wallet.pubSpendKey),
     data: array_to_str(
-      await encrypt(str_to_array(walletDataJson), encryptionKey)
+      encrypt_noop_todo(str_to_array(walletDataJson), encryptionKey)
     ),
     createdAt,
     isNonEmptyPassword: encryptionKey.length > 0,
@@ -115,15 +130,11 @@ export async function getWalletMeta(wallet, createdAt, encryptionKey) {
  * @param {string} createdAt
  * @param {string} encryptionKey
  */
-export async function saveWalletToLocalStorage(
-  wallet,
-  createdAt,
-  encryptionKey
-) {
+export function saveWalletToLocalStorage(wallet, createdAt, encryptionKey) {
   const key = LS_KEY_WALLET_PREFIX + array_to_hex(wallet.pubSpendKey);
 
   /** @type {WalletLocalstorage} */
-  const dataToStore = await getWalletMeta(wallet, createdAt, encryptionKey);
+  const dataToStore = getWalletMeta(wallet, createdAt, encryptionKey);
 
   localStorage.setItem(key, JSON.stringify(dataToStore));
 }
@@ -167,8 +178,11 @@ export function str_to_array(str) {
  * @param {Pick<WalletLocalstorage, "data">} metadata
  * @param {string} encryptionKey
  */
-export async function loadWalletFromMetadata(metadata, encryptionKey) {
-  const decrypted = await decrypt(str_to_array(metadata.data), encryptionKey);
+export function loadWalletFromMetadata(metadata, encryptionKey) {
+  const decrypted = decrypt_noop_todo(
+    str_to_array(metadata.data),
+    encryptionKey
+  );
   const walletDataJson = array_to_str(decrypted);
   const walletData = JSON.parse(walletDataJson);
   return new MultisigWallet(walletData);

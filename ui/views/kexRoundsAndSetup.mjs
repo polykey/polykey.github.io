@@ -590,7 +590,10 @@ export function KexRound1({
           />
         </div>
 
-        <div class=${"form-field " + (!errorMessageFast ? "" : "error")}>
+        <div
+          class=${"form-field " +
+          (!errorMessageFast && !errorMessage ? "" : "error")}
+        >
           <label for="othersRound1keys"
             >Enter others' round 1 keys (one key per line):
             ${h(Popover, {
@@ -677,7 +680,7 @@ export function KexRound1({
                   <label for="threshold-none">(enter round 1 keys first)</label>
                 `}
           </div>
-          ${membersLength >= 2 && !errorMessageFast
+          ${membersLength >= 2 && !errorMessageFast && !errorMessage
             ? html`<div class="info-message">
                 This will require ${membersLength - threshold + 1 + 1} key
                 exchange rounds

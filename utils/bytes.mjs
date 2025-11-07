@@ -67,7 +67,7 @@ export function array_to_hex(buf) {
  * @returns {Uint8Array<ArrayBuffer>}
  */
 export function hex_to_array(hex, isReversed = false) {
-  const m = hex.match(/../g);
+  const m = hex.replace(/\s|\r|\n|\t/g, "").match(/../g);
   if (!m) {
     throw new Error(`No match!`);
   }

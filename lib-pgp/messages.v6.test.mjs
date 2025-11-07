@@ -77,7 +77,8 @@ describe("PGP Packets Read", () => {
       hex_to_array(
         `87 cf 18 d5 f1 b5 3f 81 7c ce 5a 00 4c f3 93 cc` +
           `89 58 bd dc 06 5f 25 f8 4a f5 09 b1 7d d3 67 64`
-      )
+      ),
+      "ephemeral key mismatch"
     );
 
     const sharedPointExpected = hex_to_array(

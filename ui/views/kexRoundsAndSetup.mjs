@@ -1,0 +1,702 @@
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { html } from "../htm.mjs";
+import { randomKeyUnbiased } from "../../utils/randomKeyUnbiased.mjs";
+import { MultisigWallet } from "../../lib-multisig/MultisigWallet.mjs";
+import { privViewKeyToWalletName, walletNameToPrivViewKey } from "../utils.mjs";
+import { unpackMultisigMessageRound1 } from "../../lib-multisig/MultisigMessage.mjs";
+import { are_equal } from "../../lib-multisig/utils.mjs";
+import { hex_to_key } from "../../utils/hex_to_key.mjs";
+import Popover from "../popover.mjs";
+import { splitKexMessages } from "./utils.mjs";
+import { h } from "preact";
+
+/** @typedef {import("../../lib-ed25519/ed25519.types.js").Key} Key */
+
+/**
+ *
+ * @param {{ onBackClick: () => void, onNextClick: (wallet: MultisigWallet, isSaveInLocalStorageChecked: boolean, encryptionPassword: string) => void }} param0
+ */
+export function SetupView({ onBackClick, onNextClick }) {
+  const [name, setName] = useState("");
+
+  const GEN_PHASES = 10;
+  const AFTER_GEN_DELAY_MS = 500;
+
+  const [keygenPhase, setKeygenPhase] = useState(0);
+
+  const [isGenerateKey, setIsGenerateKey] = useState(true);
+  const [manualKey, setManualKey] = useState("");
+  const [manualNonceBase, setManualNonceBase] = useState("");
+
+  const onNextClickInternal = () => {
+    if (isGenerateKey) {
+      setKeygenPhase(1);
+    } else {
+      try {
+        const key = hex_to_key(manualKey);
+        const nonceBase = hex_to_key(manualNonceBase);
+        const wallet = new MultisigWallet({
+          name: name,
+          privViewKey: walletNameToPrivViewKey(
+            name,
+            new Date().getTime() / 1000
+          ),
+          privSpendKey: key,
+          areKeysFromRegularWallet: false,
+          r_secret_base: nonceBase,
+        });
+        onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionKey);
+      } catch (error) {
+        console.error("Invalid key format");
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (keygenPhase === 0) {
+      return;
+    }
+
+    if (keygenPhase < GEN_PHASES) {
+      const timeout = setTimeout(() => {
+        setKeygenPhase(keygenPhase + 1);
+      }, 100);
+
+      return () => clearTimeout(timeout);
+    } else {
+      const timeout = setTimeout(() => {
+        const key = randomKeyUnbiased();
+        const nonceBase = randomKeyUnbiased();
+
+        const wallet = new MultisigWallet({
+          name: name,
+          privViewKey: walletNameToPrivViewKey(
+            name,
+            new Date().getTime() / 1000
+          ),
+          privSpendKey: key,
+          areKeysFromRegularWallet: false,
+          r_secret_base: nonceBase,
+        });
+        onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionKey);
+      }, AFTER_GEN_DELAY_MS);
+
+      return () => clearTimeout(timeout);
+    }
+  }, [keygenPhase]);
+
+  const isNameValid = name.length <= 32 - 1 - 2;
+
+  const [isSaveInLocalStorageChecked, setIsSaveInLocalStorageChecked] =
+    useState(true);
+  const [encryptionKey, setEncryptionKey] = useState("");
+
+  return html`<div class="container">
+    <div class="card">
+      <div>
+        <h1 class="text-center">Setup</h1>
+        ${keygenPhase === 0
+          ? html`
+              <div class=${"form-field " + (isNameValid ? "" : "error")}>
+                <label for="walletName"
+                  >Enter name for this wallet:
+                  ${h(Popover, {
+                    triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                    children: html`
+                      <div class="mb-8 mt-8"><strong>Wallet name</strong></div>
+                      <div class="info-message mb-8 mt-8">
+                        This wallet name will be encoded in the round 1 key
+                        exchange message as your identity. That's why it is
+                        limited to 29 characters.
+                      </div>
+                    `,
+                  })}
+                </label>
+                <input
+                  id="walletName"
+                  type="text"
+                  placeholder=""
+                  value=${name}
+                  onInput=${(/** @type {any} */ e) => setName(e.target.value)}
+                />
+                <div class="error-message">Max length is 29 characters</div>
+              </div>
+              <div class="form-field">
+                <label class="checkbox">
+                  <input
+                    type="checkbox"
+                    checked=${isSaveInLocalStorageChecked}
+                    onChange=${(/** @type {any} */ e) =>
+                      setIsSaveInLocalStorageChecked(e.target.checked)}
+                  />
+                  <span class="checkbox-box"></span>
+                  Save in browser storage
+                </label>
+                ${isSaveInLocalStorageChecked
+                  ? null
+                  : html` <div class="info-message">
+                      You will need to back up the wallet data manually
+                    </div>`}
+              </div>
+              ${isSaveInLocalStorageChecked
+                ? html`<div class="form-field">
+                    <label for="encryptionKey"
+                      >Encryption password (optional):
+                      ${h(Popover, {
+                        triggerLabel: html`<span class="info-icon ml-8"
+                          >ℹ︎</span
+                        >`,
+                        children: html`
+                          <div class="mb-8 mt-8">
+                            <strong>Encryption password</strong>
+                          </div>
+                          <div class="info-message mb-8 mt-8">
+                            This password will be used to encrypt your wallet
+                            data in browser storage.
+                          </div>
+                        `,
+                      })}
+                    </label>
+                    <input
+                      id="encryptionKey"
+                      type="text"
+                      placeholder="Enter encryption password"
+                      value=${encryptionKey}
+                      onInput=${(/** @type {any} */ e) =>
+                        setEncryptionKey(e.target.value)}
+                    />
+                    <div class="info-message">
+                      If provided, this password will be used to encrypt your
+                      wallet data in browser storage.
+                    </div>
+                  </div>`
+                : null}
+
+              <div class="form-field">
+                <label class="checkbox">
+                  <input
+                    type="checkbox"
+                    checked=${isGenerateKey}
+                    onChange=${(/** @type {any} */ e) =>
+                      setIsGenerateKey(e.target.checked)}
+                  />
+                  <span class="checkbox-box"></span>
+                  Generate private keys
+                </label>
+                ${!isGenerateKey
+                  ? null
+                  : html` <div class="info-message">
+                      The keys will be generated
+                    </div>`}
+              </div>
+
+              ${!isGenerateKey
+                ? html`<div class="form-field">
+                      <label for="privateKey"
+                        >Private key:
+                        ${h(Popover, {
+                          triggerLabel: html`<span class="info-icon ml-8"
+                            >ℹ︎</span
+                          >`,
+                          children: html`
+                            <div class="mb-8 mt-8">
+                              <strong>Private key</strong>
+                            </div>
+                            <div class="info-message mb-8 mt-8">
+                              This is you main private key, in hex
+                            </div>
+                          `,
+                        })}
+                      </label>
+                      <input
+                        id="privateKey"
+                        type="text"
+                        placeholder="Enter private key in hex"
+                        value=${manualKey}
+                        onInput=${(/** @type {any} */ e) =>
+                          setManualKey(e.target.value)}
+                      />
+                    </div>
+                    <div class="form-field">
+                      <label for="signingNonceBase"
+                        >Secret key for signing:
+                        ${h(Popover, {
+                          triggerLabel: html`<span class="info-icon ml-8"
+                            >ℹ︎</span
+                          >`,
+                          children: html`
+                            <div class="mb-8 mt-8">
+                              <strong>Secret key</strong>
+                            </div>
+                            <div class="info-message mb-8 mt-8">
+                              This secret key is used to derive nonces for
+                              signing multisig messages. It must be kept private
+                              the same way as your private key.
+                            </div>
+                          `,
+                        })}
+                      </label>
+                      <input
+                        id="signingNonceBase"
+                        type="text"
+                        placeholder="Enter secret data for signing in hex"
+                        value=${manualNonceBase}
+                        onInput=${(/** @type {any} */ e) =>
+                          setManualNonceBase(e.target.value)}
+                      />
+                    </div> `
+                : null}
+            `
+          : keygenPhase < GEN_PHASES
+          ? html`<p>Generating key.${".".repeat(keygenPhase)}</p>`
+          : html`<p>Key generated!</p>`}
+
+        <div class="wizard-buttons-container">
+          <button
+            class="button"
+            onClick=${onBackClick}
+            disabled=${keygenPhase !== 0}
+          >
+            ✖ Cancel
+          </button>
+          <button
+            class="button w-150"
+            onClick=${onNextClickInternal}
+            disabled=${keygenPhase !== 0}
+          >
+            Next ➡
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/**
+ * @typedef {{ wallet: MultisigWallet, onCancelClick: () => void,onDownloadClick: () => void, onNextClick: (wallet: MultisigWallet) => void }} KexRoundProps
+ */
+/**
+ *
+ * @param {KexRoundProps} param0
+ */
+export function KexRound({
+  onCancelClick,
+  onDownloadClick,
+  onNextClick,
+  wallet,
+}) {
+  if (wallet._m_threshold === 0) {
+    return html`<${KexRound1}
+      wallet="${wallet}"
+      onCancelClick="${onCancelClick}"
+      onDownloadClick="${onDownloadClick}"
+      onNextClick="${onNextClick}"
+    />`;
+  }
+
+  const status = wallet.get_multisig_status();
+  if (status.is_ready) {
+    throw new Error("Wallet is already ready");
+  }
+
+  const myRoundNKexMessage = useMemo(
+    () => wallet.get_next_kex_round_msg(),
+    [wallet]
+  );
+
+  const [msgsRaw, setMsgsRaw] = useState(``);
+
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const onNextClickInternal = () => {
+    try {
+      const newWallet = new MultisigWallet(wallet.export());
+      newWallet.exchange_multisig_keys(splitKexMessages(msgsRaw));
+      onNextClick(newWallet);
+      setMsgsRaw("");
+    } catch (e) {
+      setErrorMessage(
+        typeof e === "object" && e && "message" in e
+          ? `${e.message}`
+          : "Error parsing messages"
+      );
+    }
+  };
+
+  const currentRound = wallet._m_kex_rounds_complete + 1;
+  const roundsTotal = wallet._m_signers.length - wallet._m_threshold + 1 + 1;
+
+  return html`<div class="container">
+    <div class="card">
+      <div>
+        <h1 class="text-center">Round ${currentRound} from ${roundsTotal}</h1>
+
+        <div class=${"form-field"}>
+          ${/** TODO: Add hint popup */ ""}
+          <label for="myRoundNmsg"
+            >Your round ${currentRound} message:
+            ${h(Popover, {
+              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              children: html`
+                ${currentRound <= roundsTotal - 2
+                  ? html`
+                      <div class="mb-8 mt-8">
+                        <strong
+                          >Intermediate round ${currentRound} from
+                          ${roundsTotal}</strong
+                        >
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        Exchanging Diffie-Hellman secrets with other signers.
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        At this phase every sub-set of ${" "}
+                        ${wallet._m_signers.length - wallet._m_threshold + 1}
+                        (signers_amount - threshold + 1) signers need to obtain
+                        their own sub-set shared secret.
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        Because sub-set size is larger than 2, multiple rounds
+                        are needed.
+                      </div>
+                    `
+                  : currentRound == roundsTotal - 1
+                  ? html`
+                      <div class="mb-8 mt-8">
+                        <strong
+                          >Pre-final round ${currentRound} from
+                          ${roundsTotal}</strong
+                        >
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        Each sub-set of signers claim their public key of their
+                        shared secret. After this round everyone will be able to
+                        construct the final public key.
+                      </div>
+                    `
+                  : html`
+                      <div class="mb-8 mt-8">
+                        <strong
+                          >Final round ${currentRound} from
+                          ${roundsTotal}</strong
+                        >
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        Exchanging completed public key to verify that
+                        everything went well. This round is not nessesary to
+                        complete the wallet setup, but it is implemented in
+                        Monero multisig protocol for safety.
+                      </div>
+                      <div class="info-message mb-8 mt-8">
+                        Messages for this round contains the same data and this
+                        data is public keys.
+                      </div>
+                    `}
+              `,
+            })}
+          </label>
+          <textarea
+            id="myRoundNmsg"
+            type="text"
+            readonly
+            value="${myRoundNKexMessage}"
+          />
+        </div>
+
+        <div class=${"form-field " + (!errorMessage ? "" : "error")}>
+          <label for="othersRoundNkeys"
+            >Enter others' round ${currentRound} keys (one key per line):
+            ${h(Popover, {
+              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              children: html`
+                <div class="mb-8 mt-8">
+                  <strong>Key exchange messages</strong>
+                </div>
+
+                <div class="info-message mb-8 mt-8">
+                  Clicking "next" will do the same as doing ${"`"}
+                  <span class="code"
+                    >exchange_multisig_keys msg1 msg2 ... msgN</span
+                  >${"`"} in the Monero Wallet CLI.
+                </div>
+              `,
+            })}
+          </label>
+          <textarea
+            rows="10"
+            placeholder=""
+            id="othersRoundNkeys"
+            value=${msgsRaw}
+            onInput=${(/** @type {any} */ e) => {
+              setMsgsRaw(e.target.value);
+              setErrorMessage("");
+            }}
+          />
+          ${errorMessage
+            ? html`<div class="error-message">${errorMessage}</div>`
+            : null}
+        </div>
+
+        <div class="wizard-buttons-container">
+          <button class="button" onClick=${onCancelClick}>✖ Cancel</button>
+          <button class="button" onClick=${onDownloadClick}>⤓ Export</button>
+          <button
+            class="button w-150"
+            onClick=${onNextClickInternal}
+            disabled=${!!errorMessage}
+          >
+            Next ➡
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/**
+ *
+ * @param {KexRoundProps} param0
+ */
+export function KexRound1({
+  onCancelClick,
+  onDownloadClick,
+  onNextClick,
+  wallet,
+}) {
+  if (wallet._m_threshold !== 0) {
+    throw new Error("Wallet is not in round 1");
+  }
+
+  const myRound1KexMessage = useMemo(() => wallet.prepare_multisig(), [wallet]);
+
+  const [msgsRaw, setMsgsRaw] = useState("");
+
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [membersLength, errorMessageFast, infoMessage] = useMemo(() => {
+    try {
+      const msgsParsed = splitKexMessages(msgsRaw).map((msg) =>
+        unpackMultisigMessageRound1(msg)
+      );
+
+      const pubKeys = msgsParsed.map((msg) => msg.m_signing_pubkey);
+      const uniqPubKeys = pubKeys.filter(
+        (key, index, self) => index === self.findIndex((k) => are_equal(k, key))
+      );
+      if (uniqPubKeys.length !== pubKeys.length) {
+        throw new Error("Duplicate signers detected");
+      }
+
+      const isMeIncluded = msgsParsed.some((msg) =>
+        are_equal(msg.m_signing_pubkey, wallet.pubSpendKey)
+      );
+
+      const memberNames = msgsParsed.map((msg) => {
+        const isMe = are_equal(msg.m_signing_pubkey, wallet.pubSpendKey);
+        const name = privViewKeyToWalletName(msg.privViewKey).name;
+        return isMe ? `${name} (You)` : name;
+      });
+
+      return [
+        isMeIncluded ? memberNames.length : memberNames.length + 1,
+        null,
+        memberNames.join(", "),
+      ];
+    } catch (e) {
+      return [
+        0,
+        typeof e === "object" && e && "message" in e
+          ? e.message
+          : "Error parsing messages",
+        null,
+      ];
+    }
+  }, [msgsRaw]);
+
+  const [threshold, setThreshold] = useState(2);
+  useEffect(() => {
+    if (threshold > membersLength) {
+      setThreshold(membersLength);
+    }
+    if (membersLength > 1 && threshold < 1) {
+      setThreshold(1);
+    }
+  }, [membersLength, threshold]);
+
+  const onNextClickInternal = () => {
+    if (errorMessageFast) {
+      return;
+    }
+    if (threshold < 1 || threshold > membersLength) {
+      return;
+    }
+    if (membersLength < 2) {
+      return;
+    }
+
+    try {
+      const newWallet = new MultisigWallet(wallet.export());
+      newWallet.make_multisig(threshold, splitKexMessages(msgsRaw));
+      onNextClick(newWallet);
+    } catch (e) {
+      setErrorMessage(
+        typeof e === "object" && e && "message" in e
+          ? `${e.message}`
+          : "Error parsing messages"
+      );
+    }
+  };
+
+  return html`<div class="container">
+    <div class="card">
+      <div>
+        <h1 class="text-center">Round 1</h1>
+
+        <div class=${"form-field"}>
+          <label for="myRound1msg"
+            >Your round 1 message
+            ${h(Popover, {
+              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              children: html`
+                <div class="mb-8 mt-8"><strong>Round 1 message:</strong></div>
+                <div class="info-message mb-8 mt-8">
+                  This message contains two keys: your main public key and
+                  private view key which we use as username. Private view key is
+                  not used for anything here except identification.
+                </div>
+                <div class="info-message mb-8 mt-8">
+                  Your main private key is never included into any messages and
+                  always stays secret.
+                </div>
+                <div class="info-message mb-8 mt-8">
+                  The message is also signed with your private key. Because
+                  signature involves random data, the message will be slightly
+                  different each time, but the actual content contains the same.
+                </div>
+                <div class="info-message mb-8 mt-8">
+                  This message is the same as the one you get from ${"`"}<span
+                    class="code"
+                    >prepare_multisig</span
+                  >${"` "} in the Monero Wallet CLI.
+                </div>
+              `,
+            })}
+          </label>
+          <textarea
+            id="myRound1msg"
+            type="text"
+            readonly
+            value="${myRound1KexMessage}"
+          />
+        </div>
+
+        <div class=${"form-field " + (!errorMessageFast ? "" : "error")}>
+          <label for="othersRound1keys"
+            >Enter others' round 1 keys (one key per line):
+            ${h(Popover, {
+              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              children: html`
+                <div class="mb-8 mt-8"><strong>Round 1 messages</strong></div>
+
+                <div class="info-message mb-8 mt-8">
+                  Clicking "next" will do the same as doing ${"`"}
+                  <span class="code"
+                    >make_multisig ${threshold} msg1 msg2 ... msgN</span
+                  >${"`"} in the Monero Wallet CLI. ${threshold} here is the
+                  number of signers required to sign a transaction which you can
+                  choose below.
+                </div>
+              `,
+            })}
+          </label>
+          <textarea
+            rows="10"
+            placeholder=""
+            id="othersRound1keys"
+            value=${msgsRaw}
+            onInput=${(/** @type {any} */ e) => {
+              setMsgsRaw(e.target.value);
+              setErrorMessage("");
+            }}
+          />
+          ${errorMessageFast
+            ? html`<div class="error-message">${errorMessageFast}</div>`
+            : errorMessage
+            ? html`<div class="error-message">${errorMessage}</div>`
+            : infoMessage
+            ? html`<div class="info-message">${infoMessage}</div>`
+            : null}
+        </div>
+
+        <div class=${"form-field"}>
+          <label for="myRound1msg"
+            >Choose threshold:
+            ${h(Popover, {
+              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              children: html`
+                <div class="mb-8 mt-8"><strong>Threshold</strong></div>
+
+                <div class="info-message mb-8 mt-8">
+                  This controls how many members are required to sign or decrypt
+                  something.
+                </div>
+
+                <div class="info-message mb-8 mt-8">
+                  This value must be the same for all members of the multisig
+                  wallet, otherwise the wallet setup will fail.
+                </div>
+              `,
+            })}
+          </label>
+          <div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+            ${membersLength >= 2
+              ? new Array(membersLength).fill(0).map((_, i) => {
+                  return html`
+                    <input
+                      type="radio"
+                      name="mode"
+                      id="threshold-${i}"
+                      value=${i + 1}
+                      checked=${i + 1 === threshold}
+                      onInput=${() => setThreshold(i + 1)}
+                    />
+                    <label for="threshold-${i}"
+                      >${i + 1}-of-${membersLength}</label
+                    >
+                  `;
+                })
+              : html`
+                  <input
+                    type="radio"
+                    name="mode"
+                    id="threshold-none"
+                    value=""
+                    checked="false"
+                    disabled
+                  />
+                  <label for="threshold-none">(enter round 1 keys first)</label>
+                `}
+          </div>
+          ${membersLength >= 2 && !errorMessageFast
+            ? html`<div class="info-message">
+                This will require ${membersLength - threshold + 1 + 1} key
+                exchange rounds
+              </div>`
+            : null}
+        </div>
+
+        <div class="wizard-buttons-container">
+          <button class="button" onClick=${onCancelClick}>✖ Cancel</button>
+          <button class="button" onClick=${onDownloadClick}>⤓ Export</button>
+          <button
+            class="button w-150"
+            onClick=${onNextClickInternal}
+            disabled=${!!errorMessageFast}
+          >
+            Next ➡
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}

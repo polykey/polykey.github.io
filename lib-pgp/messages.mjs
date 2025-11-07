@@ -148,9 +148,6 @@ export async function get_message_ecdh_session_key(
     {
       name: "HMAC",
       hash: "SHA-256",
-      length:
-        // TODO: assume 40 bytes but can be different
-        40 * 8,
     },
     true, // extractable
     ["sign"] // usages (adjust as needed)

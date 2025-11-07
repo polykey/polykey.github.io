@@ -127,7 +127,7 @@ describe("PGP Packets Read", () => {
         pkesk.parsedPacket.symmetricKeyEncoded,
         kek,
         { name: "AES-KW" }, // wrapping algorithm (RFC3394)
-        { name: "AES-GCM", length: 256 }, // target algorithm for the unwrapped key
+        { name: "AES-GCM" }, // target algorithm for the unwrapped key
         true, // extractable
         ["encrypt", "decrypt"] // usages (adjust as needed)
       );

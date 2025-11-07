@@ -10,7 +10,6 @@
  */
 
 import { areBufsEqual, getPublicKeyFingerprint } from "./utils.mjs";
-import { assertNever } from "../ui/assertNever.mjs";
 import {
   parsePublicOrPrivateKeyPacket,
   readSignatureSubPackets,
@@ -22,6 +21,7 @@ import {
 } from "../utils/signatures.algos.mjs";
 import { packSignatureSubPackets } from "./packets.pack.mjs";
 import { joinBuffers } from "../utils/bytes.mjs";
+import { assertNever } from "../utils/assertNever.mjs";
 
 /**
  * @param {SignatureOptions} opts

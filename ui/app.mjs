@@ -26,6 +26,7 @@ import { h } from "preact";
  * 
  * @param {{
  *  encryptedWallet: EncryptedWalletWithMeta['encryptedData'],
+ *  isEncrypted: EncryptedWalletWithMeta['isEncrypted'],  
  *  onExitClick: ()=>void,
  *  onDownloadClick: ()=>void,
  *  onUpdateWallet: (newWalletEncryptedData: EncryptedWalletWithMeta)=>void
@@ -35,74 +36,144 @@ function CurrentWallet({
   encryptedWallet,
   onExitClick,
   onDownloadClick,
+  isEncrypted,
   onUpdateWallet,
 }) {
-  // TODO: Ask for password if wallet is encrypted and password not provided
-
-  const [wallet, setWallet] = useState(
-    /** @type {MultisigWallet | null} */
-    (null)
+  const [state, setState] = useState(
+    /**
+     * @type {(
+     * {type: "prompt-password", passwordText: string} |
+     * {type: "decrypting", passwordText: string} |
+     * {type: "decrypted", wallet: MultisigWallet} |
+     * {type: "encrypting"} |
+     * {type: "error", message: string}
+     * )}
+     */
+    ({
+      type: "prompt-password",
+      passwordText: "",
+    })
   );
-  const [error, setError] = useState("");
 
-  const encryptionPassword = "";
   useEffect(() => {
-    let cancelled = false;
+    if (isEncrypted) {
+      return;
+    }
     try {
-      decryptWallet(
-        {
-          encryptedData: encryptedWallet,
-        },
-        encryptionPassword
-      ).then((w) => {
+      const w = parseUnencryptedWallet({
+        encryptedData: encryptedWallet,
+        isEncrypted,
+      });
+      setState({ type: "decrypted", wallet: w });
+    } catch (e) {
+      setState({
+        type: "error",
+        message: "Failed to parse unencrypted wallet",
+      });
+    }
+  }, [isEncrypted, encryptedWallet]);
+
+  useEffect(() => {
+    if (state.type !== "decrypting") {
+      return;
+    }
+    let cancelled = false;
+
+    decryptWallet(
+      {
+        encryptedData: encryptedWallet,
+      },
+      state.passwordText
+    )
+      .then((w) => {
         if (cancelled) {
           return;
         }
-        setWallet(w);
-        setError("");
+        setState({ type: "decrypted", wallet: w });
+      })
+      .catch((e) => {
+        if (cancelled) {
+          return;
+        }
+        setState({
+          type: "error",
+          message: "Failed to decrypt wallet: " + e.message,
+        });
       });
-    } catch (e) {
-      setError("Failed to decrypt wallet with provided password");
-      setWallet(null);
-    }
     return () => {
       cancelled = true;
     };
-  }, [encryptedWallet, encryptionPassword]);
+  }, [state]);
 
-  if (error) {
-    return html`<div class="error-message">${error}</div>`;
-  }
-  if (!wallet) {
-    return html`<div>Loading wallet...</div>`;
-  }
+  if (state.type === "error") {
+    return html`<div class="error-message">
+      ${state.message}
 
-  const isNotReady =
-    wallet._m_threshold === 0 ||
-    wallet._m_kex_rounds_complete <
-      wallet._m_signers.length - wallet._m_threshold + 1 + 1;
+      <div>
+        <button class="button" onClick=${onExitClick}>Exit</button>
+      </div>
+    </div>`;
+  } else if (state.type === "prompt-password") {
+    return html`<div class="container">
+      <input
+        type="password"
+        placeholder="Enter wallet password"
+        value=${state.passwordText}
+        onInput=${(/** @type {any} */ e) =>
+          setState({
+            type: "prompt-password",
+            passwordText: e.currentTarget.value,
+          })}
+      />
+      <div>
+        <button
+          class="button"
+          onClick=${() =>
+            setState({
+              type: "decrypting",
+              passwordText: state.passwordText,
+            })}
+        >
+          Decrypt Wallet
+        </button>
+        <button class="button" onClick=${onExitClick}>Cancel</button>
+      </div>
+    </div>`;
+  } else if (state.type === "decrypting") {
+    return html`<div>Decrypting wallet...</div>`;
+  } else if (state.type === "encrypting") {
+    return html`<div>Encrypting wallet...</div>`;
+  } else if (state.type === "decrypted") {
+    const wallet = state.wallet;
 
-  if (isNotReady) {
-    return html`<${KexRound}
-      wallet=${wallet}
-      onCancelClick=${onExitClick}
-      onDownloadClick=${onDownloadClick}
-      onNextClick=${
-        {
-          /**
-           * TODO
-           * */
+    const isNotReady =
+      wallet._m_threshold === 0 ||
+      wallet._m_kex_rounds_complete <
+        wallet._m_signers.length - wallet._m_threshold + 1 + 1;
+
+    if (isNotReady) {
+      return html`<${KexRound}
+        wallet=${wallet}
+        onCancelClick=${onExitClick}
+        onDownloadClick=${onDownloadClick}
+        onNextClick=${
+          {
+            /**
+             * TODO
+             * */
+          }
         }
-      }
-    />`;
+      />`;
+    } else {
+      return html`<${ReadyWallet}
+        onExitClick=${onExitClick}
+        onDownloadClick=${onDownloadClick}
+        wallet=${wallet}
+      />`;
+    }
   } else {
-    return html`<${ReadyWallet}
-      onExitClick=${onExitClick}
-      onDownloadClick=${onDownloadClick}
-      wallet=${wallet}
-    />`;
+    return assertNever(state);
   }
-  // asdasd
 }
 
 export function App() {
@@ -234,6 +305,7 @@ export function App() {
       onExitClick: onWalletExit,
       onDownloadClick: onDownloadClick,
       onUpdateWallet: onWalletUpdate,
+      isEncrypted: walletInfo.encryptedWithMeta.isEncrypted,
     });
   }
 

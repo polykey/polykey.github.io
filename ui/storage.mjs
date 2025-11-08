@@ -58,7 +58,7 @@ async function encrypt(data, password) {
   const ct = new Uint8Array(
     await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data)
   );
-
+  // await new Promise((r) => setTimeout(r, 2000));
   return joinBuffers(iv, ct);
 }
 
@@ -78,6 +78,7 @@ async function decrypt(data, password) {
     key,
     ct
   );
+  // await new Promise((r) => setTimeout(r, 2000));
   return new Uint8Array(decrypted);
 }
 

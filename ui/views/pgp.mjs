@@ -27,6 +27,7 @@ import {
 } from "../../lib-pgp/messages.mjs";
 import { getMultisigWalletCreationDate, splitKexMessages } from "./utils.mjs";
 import { sha256 } from "../../lib-hashes/sha256.mjs";
+import { config } from "../config.mjs";
 
 /**
  * @typedef {{name: string, email: string, endDate: string}} PgpCertificateData
@@ -55,7 +56,11 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
     });
   });
 
-  const startDate = getMultisigWalletCreationDate(wallet._m_signers_viewkeys);
+  const startDate = config.useZeroStartDate
+    ? new Date(0)
+    : getMultisigWalletCreationDate(wallet._m_signers_viewkeys);
+  const startDateKey = startDate;
+  const startDayCertificate = startDate;
 
   const [jsonError, setJsonError] = useState(
     /** @type {string | null} */ (null)
@@ -70,7 +75,7 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
   const subheader = certConfig.email
     ? `${certConfig.name} <${certConfig.email}>`
     : certConfig.name;
-  const description = `${startDate.toLocaleString()} - ${new Date(
+  const description = `${startDayCertificate.toLocaleString()} - ${new Date(
     certConfig.endDate
   ).toLocaleString()}`;
 
@@ -107,7 +112,7 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
             x25519publicKey: ed25519pointToX25519point(public_key),
             name: certConfig.name,
             email: certConfig.email,
-            startDate: startDate,
+            startDate: startDateKey,
             endDate: new Date(certConfig.endDate),
             v: 1,
           },
@@ -154,7 +159,7 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
         x25519publicKey: ed25519pointToX25519point(public_key),
         name: certConfig.name,
         email: certConfig.email,
-        startDate: startDate,
+        startDate: startDateKey,
         endDate: new Date(certConfig.endDate),
         v: 1,
       });
@@ -189,35 +194,39 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
         />
       </div>
 
-      <div class=${"form-field "}>
-        <label for="pgpStartDate"
-          >Start date:
-          ${h(Popover, {
-            triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
-            children: html`
-              <div class="mb-8 mt-8"><strong>Starting date</strong></div>
-              <div class="info-message mb-8 mt-8">
-                Each wallet participant provided a date in the round 1 message.
-                The median of them is used here.
-              </div>
-              <div class="info-message mb-8 mt-8">
-                It cannot be changed because PGP decryption certificate data is
-                derived from it.
-              </div>
-            `,
-          })}
-        </label>
-        <input
-          id="pgpStartDate"
-          type="datetime-local"
-          placeholder=""
-          value=${startDate.toISOString().slice(0, 19)}
-          readonly
-          onInput=${(/** @type {any} */ e) => {
-            //
-          }}
-        />
-      </div>
+      ${config.useZeroStartDate
+        ? null
+        : html`
+            <div class=${"form-field "}>
+              <label for="pgpStartDate"
+                >Start date:
+                ${h(Popover, {
+                  triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                  children: html`
+                    <div class="mb-8 mt-8"><strong>Starting date</strong></div>
+                    <div class="info-message mb-8 mt-8">
+                      Each wallet participant provided a date in the round 1
+                      message. The median of them is used here.
+                    </div>
+                    <div class="info-message mb-8 mt-8">
+                      It cannot be changed because PGP decryption certificate
+                      data is derived from it.
+                    </div>
+                  `,
+                })}
+              </label>
+              <input
+                id="pgpStartDate"
+                type="datetime-local"
+                placeholder=""
+                value=${startDayCertificate.toISOString().slice(0, 19)}
+                readonly
+                onInput=${(/** @type {any} */ e) => {
+                  //
+                }}
+              />
+            </div>
+          `}
 
       <div class=${"form-field "}>
         <label for="pgpEndDate">End date: </label>
@@ -328,11 +337,13 @@ ${decryptedMessage}</textarea
           );
           const x25519publicKey = ed25519pointToX25519point(public_key);
 
-          const created_at_s = Math.floor(
-            getMultisigWalletCreationDate(
-              wallet._m_signers_viewkeys
-            ).getTime() / 1000
-          );
+          const created_at_s = config.useZeroStartDate
+            ? 0
+            : Math.floor(
+                getMultisigWalletCreationDate(
+                  wallet._m_signers_viewkeys
+                ).getTime() / 1000
+              );
           const subkeyPacket = getSubkeyPublicPacketData(
             x25519publicKey,
             created_at_s
@@ -417,10 +428,13 @@ ${decryptedMessage}</textarea
           wallet.m_keys.m_account_address.m_spend_public_key
         );
         const x25519publicKey = ed25519pointToX25519point(public_key);
-        const created_at_s = Math.floor(
-          getMultisigWalletCreationDate(wallet._m_signers_viewkeys).getTime() /
-            1000
-        );
+        const created_at_s = config.useZeroStartDate
+          ? 0
+          : Math.floor(
+              getMultisigWalletCreationDate(
+                wallet._m_signers_viewkeys
+              ).getTime() / 1000
+            );
         const subkeyPacket = getSubkeyPublicPacketData(
           x25519publicKey,
           created_at_s

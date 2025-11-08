@@ -9,6 +9,7 @@ import { hex_to_key } from "../../utils/hex_to_key.mjs";
 import Popover from "../popover.mjs";
 import { splitKexMessages } from "./utils.mjs";
 import { h } from "preact";
+import { config } from "../config.mjs";
 
 /** @typedef {import("../../lib-ed25519/ed25519.types.js").Key} Key */
 
@@ -85,7 +86,7 @@ export function SetupView({ onBackClick, onNextClick }) {
     }
   }, [keygenPhase]);
 
-  const isNameValid = name.length <= 32 - 1 - 2;
+  const isNameValid = name.length <= (config.useZeroStartDate ? 31 : 29);
 
   const [isSaveInLocalStorageChecked, setIsSaveInLocalStorageChecked] =
     useState(true);
@@ -107,7 +108,8 @@ export function SetupView({ onBackClick, onNextClick }) {
                       <div class="info-message mb-8 mt-8">
                         This wallet name will be encoded in the round 1 key
                         exchange message as your identity. That's why it is
-                        limited to 29 characters.
+                        limited to ${config.useZeroStartDate ? 31 : 29}
+                        characters.
                       </div>
                     `,
                   })}
@@ -119,7 +121,9 @@ export function SetupView({ onBackClick, onNextClick }) {
                   value=${name}
                   onInput=${(/** @type {any} */ e) => setName(e.target.value)}
                 />
-                <div class="error-message">Max length is 29 characters</div>
+                <div class="error-message">
+                  Max length is ${config.useZeroStartDate ? 31 : 29} characters
+                </div>
               </div>
               <div class="form-field">
                 <label class="checkbox">

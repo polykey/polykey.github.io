@@ -327,6 +327,9 @@ ${decryptedMessage}</textarea
       onNextClick: async () => {
         try {
           const msgs = splitKexMessages(derivedSecrets);
+          if (!msgs.includes(partialDerivedSecret)) {
+            msgs.push(partialDerivedSecret);
+          }
           const finalDerivedSecret = wallet.x25519.join_derived_secrets(msgs);
 
           const { data } = parseArmored(msgsInput);

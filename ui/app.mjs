@@ -156,16 +156,22 @@ function CurrentWallet({
   } else if (state.type === "prompt-password" || state.type === "decrypting") {
     return WalletOpenContainer({
       onExitClick: onExitClick,
-      onNextClick: () => {
-        setState({ type: "decrypting", passwordText: state.passwordText });
-      },
+      onNextClick:
+        state.type === "decrypting"
+          ? "none"
+          : () => {
+              setState({
+                type: "decrypting",
+                passwordText: state.passwordText,
+              });
+            },
       children: html`<div>
         <div class=${"form-field"}>
           <label for="walletPassword">Wallet password: </label>
           <input
             id="walletPassword"
             type="password"
-            readonly=${false}
+            readonly=${state.type === "decrypting"}
             onInput=${(/** @type {any} */ e) => {
               const target = /** @type {HTMLInputElement} */ (e.target);
               setState({

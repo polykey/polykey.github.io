@@ -1,5 +1,5 @@
 import { html } from "./htm.mjs";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { KexRound, SetupView } from "./views/kexRoundsAndSetup.mjs";
 import { MultisigWallet } from "../lib-multisig/MultisigWallet.mjs";
 import { get_multisig_blinded_secret_key } from "../lib-multisig/MultisigWallet.funcs.mjs";
@@ -58,21 +58,19 @@ function CurrentWallet({
     })
   );
 
-  useEffect(() => {
+  // Using memo to avoid re-rendering
+  const walletNoPassword = useMemo(() => {
     if (isEncrypted) {
-      return;
+      return null;
     }
     try {
       const w = parseUnencryptedWallet({
         encryptedData: encryptedWallet,
         isEncrypted,
       });
-      setState({ type: "decrypted", wallet: w, passwordText: "" });
+      return w;
     } catch (e) {
-      setState({
-        type: "error",
-        message: "Failed to parse unencrypted wallet",
-      });
+      return "Failed to parse unencrypted wallet";
     }
   }, [isEncrypted, encryptedWallet]);
 
@@ -146,23 +144,40 @@ function CurrentWallet({
     };
   }, [state]);
 
-  if (state.type === "error") {
+  /** @type {typeof state} */
+  const joinedState =
+    walletNoPassword === null
+      ? state
+      : typeof walletNoPassword === "string"
+      ? {
+          type: "error",
+          message: walletNoPassword,
+        }
+      : {
+          type: "decrypted",
+          wallet: walletNoPassword,
+          passwordText: "",
+        };
+  if (joinedState.type === "error") {
     return WalletOpenContainer({
       onExitClick: onExitClick,
       onNextClick: "none",
       children: html`<h2>Error</h2>
-        <div class="">${state.message}</div>`,
+        <div class="">${joinedState.message}</div>`,
     });
-  } else if (state.type === "prompt-password" || state.type === "decrypting") {
+  } else if (
+    joinedState.type === "prompt-password" ||
+    joinedState.type === "decrypting"
+  ) {
     return WalletOpenContainer({
       onExitClick: onExitClick,
       onNextClick:
-        state.type === "decrypting"
+        joinedState.type === "decrypting"
           ? "none"
           : () => {
               setState({
                 type: "decrypting",
-                passwordText: state.passwordText,
+                passwordText: joinedState.passwordText,
               });
             },
       children: html`<div>
@@ -179,13 +194,16 @@ function CurrentWallet({
                 passwordText: target.value,
               });
             }}
-            value="${state.passwordText}"
+            value="${joinedState.passwordText}"
           />
         </div>
       </div>`,
     });
-  } else if (state.type === "encrypting" || state.type === "decrypted") {
-    const wallet = state.wallet;
+  } else if (
+    joinedState.type === "encrypting" ||
+    joinedState.type === "decrypted"
+  ) {
+    const wallet = joinedState.wallet;
 
     const isNotReady =
       wallet._m_threshold === 0 ||
@@ -217,7 +235,7 @@ function CurrentWallet({
       />`;
     }
   } else {
-    return assertNever(state);
+    return assertNever(joinedState);
   }
 }
 

@@ -367,7 +367,7 @@ export function App() {
               : parseUnencryptedWallet(walletInfo.encryptedWithMeta);
 
             const walletSmall = !info
-              ? ""
+              ? "🔒"
               : info._m_threshold === 0
               ? "(not initialized)"
               : info._m_kex_rounds_complete <
@@ -379,16 +379,12 @@ export function App() {
                 }`
               : `ready ${info._m_threshold}-of-${info._m_signers.length}`;
             const walletSmallClass = !info
-              ? ""
+              ? "text-muted"
               : info._m_threshold > 0 &&
                 info._m_kex_rounds_complete >=
                   info._m_signers.length - info._m_threshold + 1 + 1
               ? ""
               : "text-muted";
-
-            const lockSymbol = walletInfo.encryptedWithMeta.isEncrypted
-              ? "🔒"
-              : "";
 
             return html`
               <button
@@ -403,8 +399,7 @@ export function App() {
                   <div class="flex-column-flex-start">
                     <span
                       >${walletInfo.encryptedWithMeta.name || "(no name)"}
-                      ${lockSymbol}</span
-                    >
+                    </span>
                     <small class=${walletSmallClass}>${walletSmall}</small>
                   </div>
                   <button

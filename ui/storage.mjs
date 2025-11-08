@@ -4,17 +4,13 @@ import { array_to_hex, joinBuffers } from "../utils/bytes.mjs";
 const LS_KEY_WALLET_PREFIX = "multisig_wallet_data_";
 
 /** @typedef {{
- *   data: string,
+ *   encryptedData: string,
  *   createdAt: string,
  *   name: string,
- *   isNonEmptyPassword: boolean,
+ *   isEncrypted: boolean,
  *   isRamOnly: boolean,
- *   threshold: number,
- *   roundsCompleted: number,
- *   roundsNeeded: number,
- *   totalSigners: number,
  *   pubSpendKey: string,
- * }} WalletLocalstorage
+ * }} EncryptedWalletWithMeta
  * */
 
 /**
@@ -86,57 +82,41 @@ async function decrypt(data, password) {
 }
 
 /**
- * @param {Uint8Array<ArrayBuffer>} data
- * @param {string} password
- */
-export function encrypt_noop_todo(data, password) {
-  // TODO: Use pgp crypto?
-  return data;
-}
-/**
- * @param {Uint8Array<ArrayBuffer>} data
- * @param {string} password
- */
-export function decrypt_noop_todo(data, password) {
-  return data;
-}
-/**
  *
  * @param {MultisigWallet} wallet
  * @param {string} createdAt
  * @param {string} encryptionKey
  */
-export function getWalletMeta(wallet, createdAt, encryptionKey) {
+export async function encryptWalletAndAddMeta(
+  wallet,
+  createdAt,
+  encryptionKey
+) {
   const walletDataJson = JSON.stringify(wallet.export());
-  return {
+  /** @type {EncryptedWalletWithMeta} */
+  const out = {
     name: wallet.name,
-    threshold: wallet._m_threshold,
-    roundsCompleted: wallet._m_kex_rounds_complete,
-    roundsNeeded: wallet._m_signers.length - wallet._m_threshold + 1 + 1,
-    totalSigners: wallet._m_signers.length,
     pubSpendKey: array_to_hex(wallet.pubSpendKey),
-    data: array_to_str(
-      encrypt_noop_todo(str_to_array(walletDataJson), encryptionKey)
+    encryptedData: array_to_str(
+      encryptionKey.length === 0
+        ? str_to_array(walletDataJson)
+        : await encrypt(str_to_array(walletDataJson), encryptionKey)
     ),
     createdAt,
-    isNonEmptyPassword: encryptionKey.length > 0,
+    isEncrypted: encryptionKey.length > 0,
     isRamOnly: false,
   };
+  return out;
 }
 
 /**
  *
- * @param {MultisigWallet} wallet
- * @param {string} createdAt
- * @param {string} encryptionKey
+ * @param {EncryptedWalletWithMeta} encryptedWithMeta
  */
-export function saveWalletToLocalStorage(wallet, createdAt, encryptionKey) {
-  const key = LS_KEY_WALLET_PREFIX + array_to_hex(wallet.pubSpendKey);
+export function saveWalletToLocalStorage(encryptedWithMeta) {
+  const key = LS_KEY_WALLET_PREFIX + encryptedWithMeta.pubSpendKey;
 
-  /** @type {WalletLocalstorage} */
-  const dataToStore = getWalletMeta(wallet, createdAt, encryptionKey);
-
-  localStorage.setItem(key, JSON.stringify(dataToStore));
+  localStorage.setItem(key, JSON.stringify(encryptedWithMeta));
 }
 
 /**
@@ -144,7 +124,7 @@ export function saveWalletToLocalStorage(wallet, createdAt, encryptionKey) {
  */
 export function readWalletMetadataFromLocalstorage(dataRaw) {
   try {
-    /** @type {WalletLocalstorage} */
+    /** @type {EncryptedWalletWithMeta} */
     const data = JSON.parse(dataRaw);
     return data;
   } catch (e) {
@@ -175,12 +155,18 @@ export function str_to_array(str) {
 
 /**
  *
- * @param {Pick<WalletLocalstorage, "data">} metadata
+ * @param {Pick<EncryptedWalletWithMeta, "encryptedData">} metadata
  * @param {string} encryptionKey
  */
-export function loadWalletFromMetadata(metadata, encryptionKey) {
-  const decrypted = decrypt_noop_todo(
-    str_to_array(metadata.data),
+export async function decryptWallet(metadata, encryptionKey) {
+  if (encryptionKey.length === 0) {
+    return parseUnencryptedWallet({
+      encryptedData: metadata.encryptedData,
+      isEncrypted: false,
+    });
+  }
+  const decrypted = await decrypt(
+    str_to_array(metadata.encryptedData),
     encryptionKey
   );
   const walletDataJson = array_to_str(decrypted);
@@ -188,8 +174,21 @@ export function loadWalletFromMetadata(metadata, encryptionKey) {
   return new MultisigWallet(walletData);
 }
 
+/**
+ *
+ * @param {Pick<EncryptedWalletWithMeta, "encryptedData" | "isEncrypted">} metadata
+ */
+export function parseUnencryptedWallet(metadata) {
+  if (metadata.isEncrypted) {
+    throw new Error("Wallet is encrypted");
+  }
+  const walletDataJson = metadata.encryptedData;
+  const walletData = JSON.parse(walletDataJson);
+  return new MultisigWallet(walletData);
+}
+
 export function loadWalletsFromLocalStorage() {
-  /** @type {WalletLocalstorage[]} */
+  /** @type {EncryptedWalletWithMeta[]} */
   const result = [];
   for (const key in localStorage) {
     if (key.startsWith(LS_KEY_WALLET_PREFIX)) {
@@ -209,7 +208,7 @@ export function loadWalletsFromLocalStorage() {
 
 /**
  *
- * @param {WalletLocalstorage} metadata
+ * @param {EncryptedWalletWithMeta} metadata
  */
 export function removeWalletFromLocalStorage(metadata) {
   const key = LS_KEY_WALLET_PREFIX + metadata.pubSpendKey;

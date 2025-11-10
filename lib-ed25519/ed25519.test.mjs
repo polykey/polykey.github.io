@@ -15,6 +15,7 @@ import {
   hex_to_array,
 } from "../utils/bytes.mjs";
 import * as fs from "fs";
+import { ZERO_POINT } from "./utils.mjs";
 
 test("B", () => {
   assert.ok(!is_zero(B));
@@ -86,4 +87,8 @@ test("Subgroup", () => {
   if (!is_zero(mul8)) {
     throw new Error("Point * 8 is not zero");
   }
+});
+
+test("zero point", () => {
+  assert.strictEqual(is_zero(ge_frombytes(ZERO_POINT)), true);
 });

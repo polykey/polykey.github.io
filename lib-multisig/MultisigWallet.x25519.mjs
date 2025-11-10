@@ -9,7 +9,12 @@ import {
 import { base58decode, base58encode } from "../utils/base58.mjs";
 import { KeyMapSet } from "./MultisigWallet.funcs.mjs";
 import { are_equal, combinations_count, privKeyToPubKey } from "./utils.mjs";
-import { addKeys, scalarmultKey, ZERO_POINT } from "../lib-ed25519/utils.mjs";
+import {
+  addKeys,
+  EIGHT_SCALAR,
+  scalarmultKey,
+  ZERO_POINT,
+} from "../lib-ed25519/utils.mjs";
 
 /**
  * Data is in ed25519 format
@@ -29,6 +34,15 @@ export const x25519_get_derived_partial_secrets = (
     x25519_emphemeral_publickey,
     0
   );
+
+  if (
+    are_equal(
+      scalarmultKey(ed25519_emphemeral_publickey, EIGHT_SCALAR),
+      ZERO_POINT
+    )
+  ) {
+    throw new Error("Invalid emphemeral public key: small order point");
+  }
 
   const origins = opts.m_multisig_privkeys
     .map((priv) => privKeyToPubKey(priv))

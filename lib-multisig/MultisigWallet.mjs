@@ -1,4 +1,9 @@
-import { addKeys, ZERO_POINT } from "../lib-ed25519/utils.mjs";
+import {
+  addKeys,
+  EIGHT_SCALAR,
+  scalarmultKey,
+  ZERO_POINT,
+} from "../lib-ed25519/utils.mjs";
 import { keccak256_arrays } from "../lib-hashes/keccak.hash_arrays.mjs";
 import { array_to_hex, hex_to_array } from "../utils/bytes.mjs";
 import {
@@ -455,6 +460,13 @@ export class MultisigWallet {
       // when 'completing the final round', result keys are other signers' shares of the final key
 
       const result_keys = [...result_keys_to_origins_map.keys()];
+      for (const k of result_keys) {
+        if (are_equal(scalarmultKey(k, EIGHT_SCALAR), ZERO_POINT)) {
+          throw new Error(
+            "Invalid public key: point from small order detected"
+          );
+        }
+      }
       /**
        * Map original pubkey (hex) to coeff*pubkey (hex)
        * @type {Map<string, string>}

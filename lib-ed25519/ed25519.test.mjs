@@ -71,3 +71,19 @@ for (const encodedPoint of fs
   .filter((x) => x)) {
   check_ge_frombytes(encodedPoint);
 }
+
+test("Subgroup", () => {
+  const buf = ge_tobytes([
+    0x0000000000000000000000000000000000000000000000000000000000000001n,
+    0x0000000000000000000000000000000000000000000000000000000000000000n,
+  ]);
+  const point = ge_frombytes(buf);
+  if (is_zero(point)) {
+    throw new Error("Point is zero");
+  }
+
+  const mul8 = point_power(point, 8n);
+  if (!is_zero(mul8)) {
+    throw new Error("Point * 8 is not zero");
+  }
+});

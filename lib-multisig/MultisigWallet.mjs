@@ -1034,9 +1034,11 @@ export class MultisigWallet {
       });
     },
     join_derived_secrets: (/** @type {string[]} */ partial_derived_secrets) => {
+      const expectedPieces = [...this.aggregate_part_origins.keys()];
       return x25519_join_derived_secrets(
         partial_derived_secrets,
         this._m_signers,
+        expectedPieces,
         this._m_threshold
       );
     },

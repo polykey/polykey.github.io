@@ -11,6 +11,7 @@ import {
   are_equal,
   combinations_count,
   isInMainSubgroup,
+  key_compare,
   privKeyToPubKey,
 } from "./utils.mjs";
 import {
@@ -73,6 +74,7 @@ export const x25519_get_derived_partial_secrets = (
 export const x25519_join_derived_secrets = (
   /** @type {string[]} */ partial_derived_secrets,
   /** @type {Key[]} */ allSigners,
+  /** @type {Key[]} */ expectedPieces,
   /** @type {number} */ threshold
 ) => {
   const msgParsed = partial_derived_secrets.map((msg) => {
@@ -190,6 +192,23 @@ export const x25519_join_derived_secrets = (
         piecesPub.push(mp.origins[i]);
         piecesDerived.push(mp.derivedSecrets[i]);
       }
+    }
+  }
+
+  if (expectedPieces.length !== piecesPub.length) {
+    throw new Error(
+      `Obtained derived secrets pieces (${piecesPub.length}) does not match expected pieces count (${expectedPieces.length})`
+    );
+  }
+  const expectedPiecesSorted = expectedPieces
+    .slice()
+    .sort((a, b) => key_compare(a, b));
+  const piecesPubSorted = piecesPub.slice().sort((a, b) => key_compare(a, b));
+  for (let i = 0; i < expectedPiecesSorted.length; i++) {
+    if (!are_equal(expectedPiecesSorted[i], piecesPubSorted[i])) {
+      throw new Error(
+        `Obtained derived secrets pieces do not match expected pieces`
+      );
     }
   }
 

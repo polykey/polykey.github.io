@@ -8,13 +8,13 @@ import {
 } from "../lib-ed25519/x25519.mjs";
 import { base58decode, base58encode } from "../utils/base58.mjs";
 import { KeyMapSet } from "./MultisigWallet.funcs.mjs";
-import { are_equal, combinations_count, privKeyToPubKey } from "./utils.mjs";
 import {
-  addKeys,
-  EIGHT_SCALAR,
-  scalarmultKey,
-  ZERO_POINT,
-} from "../lib-ed25519/utils.mjs";
+  are_equal,
+  combinations_count,
+  isInMainSubgroup,
+  privKeyToPubKey,
+} from "./utils.mjs";
+import { addKeys, scalarmultKey, ZERO_POINT } from "../lib-ed25519/utils.mjs";
 
 /**
  * Data is in ed25519 format
@@ -35,12 +35,7 @@ export const x25519_get_derived_partial_secrets = (
     0
   );
 
-  if (
-    are_equal(
-      scalarmultKey(ed25519_emphemeral_publickey, EIGHT_SCALAR),
-      ZERO_POINT
-    )
-  ) {
+  if (!isInMainSubgroup(ed25519_emphemeral_publickey)) {
     throw new Error("Invalid emphemeral public key: small order point");
   }
 

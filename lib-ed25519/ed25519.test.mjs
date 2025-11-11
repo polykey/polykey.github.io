@@ -5,6 +5,7 @@ import {
   ge_frombytes,
   ge_tobytes,
   is_zero,
+  point_add,
   point_power,
   to_point2,
 } from "./ed25519.mjs";
@@ -73,7 +74,7 @@ for (const encodedPoint of fs
   check_ge_frombytes(encodedPoint);
 }
 
-test("Subgroup", () => {
+test("Subgroup 1", () => {
   const buf = ge_tobytes([
     0x0000000000000000000000000000000000000000000000000000000000000001n,
     0x0000000000000000000000000000000000000000000000000000000000000000n,
@@ -87,6 +88,58 @@ test("Subgroup", () => {
   if (!is_zero(mul8)) {
     throw new Error("Point * 8 is not zero");
   }
+});
+
+test("Subgroup 2", () => {
+  // Not from the main subgroup
+  const buf1 = ge_tobytes([
+    0x0000000000000000000000000000000000000000000000000000000000000001n,
+    0x0000000000000000000000000000000000000000000000000000000000000000n,
+  ]);
+  const point1 = ge_frombytes(buf1);
+  assert.strictEqual(is_zero(point1), false, "Point1 is not zero");
+  assert.strictEqual(
+    is_zero(point_power(point1, 8n)),
+    true,
+    "Point1 * 8 is zero"
+  );
+
+  assert.strictEqual(
+    is_zero(point_power(point1, L)),
+    false,
+    "Point1 * L is not zero (order is not L)"
+  );
+
+  const point2 = ge_frombytes(
+    hex_to_array(
+      "edc876d6831fd2105d0b4389ca2e283166469289146e2ce06faefe98b22548df"
+    )
+  );
+  assert.strictEqual(is_zero(point2), false, "Point2 is not zero");
+  assert.strictEqual(
+    is_zero(point_power(point2, 8n)),
+    false,
+    "Point2 * 8 is not zero"
+  );
+  assert.strictEqual(
+    is_zero(point_power(point2, L)),
+    true,
+    "Point2 * L is zero (order is L)"
+  );
+
+  const point3 = point_add(point1, point2);
+  assert.strictEqual(is_zero(point3), false, "Point3 is not zero");
+  assert.strictEqual(
+    is_zero(point_power(point3, 8n)),
+    false,
+    "Point3 * 8 is not zero"
+  );
+
+  assert.strictEqual(
+    is_zero(point_power(point3, L)),
+    false,
+    "Point3 * L is not zero (order is not L)"
+  );
 });
 
 test("zero point", () => {

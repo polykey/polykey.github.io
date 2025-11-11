@@ -128,11 +128,17 @@ export const x25519_join_derived_secrets = (
         "partial_derived_secrets element has invalid emphemeralKey length"
       );
     }
+
+    const pubkey = base58decode(json.pubkey);
+    if (!allSigners.some((s) => are_equal(s, pubkey))) {
+      throw new Error(`partial_derived_secrets element is from unknown signer`);
+    }
+
     return {
       origins,
       derivedSecrets,
       emphemeralKey,
-      pubkey: base58decode(json.pubkey),
+      pubkey,
     };
   });
   if (msgParsed.length < 1) {
@@ -159,14 +165,6 @@ export const x25519_join_derived_secrets = (
     if (!are_equal(emphemeralKey, msgParsed[i].emphemeralKey)) {
       throw new Error(
         "partial_derived_secrets elements have mismatched emphemeralKey"
-      );
-    }
-  }
-
-  for (let i = 0; i < msgParsed.length; i++) {
-    if (!allSigners.some((s) => are_equal(s, msgParsed[i].pubkey))) {
-      throw new Error(
-        `partial_derived_secrets element #${i + 1} from unknown signer`
       );
     }
   }

@@ -178,7 +178,17 @@ export const x25519_join_derived_secrets = (
 
   for (const mp of msgParsed) {
     for (let i = 0; i < mp.origins.length; i++) {
-      if (piecesPub.every((p) => !are_equal(p, mp.origins[i]))) {
+      const existingIdx = piecesPub.findIndex((p) =>
+        are_equal(p, mp.origins[i])
+      );
+      if (existingIdx !== -1) {
+        // already have this piece, check derived secret matches
+        if (!are_equal(piecesDerived[existingIdx], mp.derivedSecrets[i])) {
+          throw new Error(
+            "Mismatched derived secret for the same origin pubkey"
+          );
+        }
+      } else {
         piecesPub.push(mp.origins[i]);
         piecesDerived.push(mp.derivedSecrets[i]);
       }

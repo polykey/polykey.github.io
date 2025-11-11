@@ -162,7 +162,7 @@ export function SigningWizardSelectFile({ onExit, onSelectFile }) {
         <label for="fileSize"
           >File to sign:
           ${h(Popover, {
-            triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+            triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
             children: html`
               <div class="mb-8 mt-8">
                 <strong>Arbitrary data signing</strong>
@@ -342,7 +342,7 @@ export function SigningWizardExchangeFlow({
             <label for="myNonce"
               >Your nonce:
               ${h(Popover, {
-                triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
                 children: html`
                   <div class="mb-8 mt-8"><strong>Nonces</strong></div>
                   <div class="info-message mb-8 mt-8">
@@ -386,7 +386,7 @@ export function SigningWizardExchangeFlow({
             <label for="myPartialSignature"
               >Your partial signature:
               ${h(Popover, {
-                triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
                 children: html`
                   <div class="mb-8 mt-8">
                     <strong>Partial signature</strong>

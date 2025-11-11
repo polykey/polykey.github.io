@@ -102,7 +102,9 @@ export function SetupView({ onBackClick, onNextClick }) {
                 <label for="walletName"
                   >Enter name for this wallet:
                   ${h(Popover, {
-                    triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                    triggerLabel: html`<span class="info-icon ml-8 mr-8"
+                      >ℹ︎</span
+                    >`,
                     children: html`
                       <div class="mb-8 mt-8"><strong>Wallet name</strong></div>
                       <div class="info-message mb-8 mt-8">
@@ -147,7 +149,7 @@ export function SetupView({ onBackClick, onNextClick }) {
                     <label for="encryptionKey"
                       >Encryption password (optional):
                       ${h(Popover, {
-                        triggerLabel: html`<span class="info-icon ml-8"
+                        triggerLabel: html`<span class="info-icon ml-8 mr-8"
                           >ℹ︎</span
                         >`,
                         children: html`
@@ -199,7 +201,7 @@ export function SetupView({ onBackClick, onNextClick }) {
                       <label for="privateKey"
                         >Private key:
                         ${h(Popover, {
-                          triggerLabel: html`<span class="info-icon ml-8"
+                          triggerLabel: html`<span class="info-icon ml-8 mr-8"
                             >ℹ︎</span
                           >`,
                           children: html`
@@ -225,7 +227,7 @@ export function SetupView({ onBackClick, onNextClick }) {
                       <label for="signingNonceBase"
                         >Secret key for signing:
                         ${h(Popover, {
-                          triggerLabel: html`<span class="info-icon ml-8"
+                          triggerLabel: html`<span class="info-icon ml-8 mr-8"
                             >ℹ︎</span
                           >`,
                           children: html`
@@ -340,7 +342,7 @@ export function KexRound({
           <label for="myRoundNmsg"
             >Your round ${currentRound} message:
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 ${currentRound <= roundsTotal - 2
                   ? html`
@@ -411,7 +413,7 @@ export function KexRound({
           <label for="othersRoundNkeys"
             >Enter others' round ${currentRound} keys (one key per line):
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 <div class="mb-8 mt-8">
                   <strong>Key exchange messages</strong>
@@ -560,7 +562,7 @@ export function KexRound1({
           <label for="myRound1msg"
             >Your round 1 message
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 <div class="mb-8 mt-8"><strong>Round 1 message:</strong></div>
                 <div class="info-message mb-8 mt-8">
@@ -601,7 +603,7 @@ export function KexRound1({
           <label for="othersRound1keys"
             >Enter others' round 1 keys (one key per line):
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 <div class="mb-8 mt-8"><strong>Round 1 messages</strong></div>
 
@@ -639,7 +641,7 @@ export function KexRound1({
           <label for="myRound1msg"
             >Choose threshold:
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 <div class="mb-8 mt-8"><strong>Threshold</strong></div>
 

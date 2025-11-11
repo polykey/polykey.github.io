@@ -201,7 +201,9 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
               <label for="pgpStartDate"
                 >Start date:
                 ${h(Popover, {
-                  triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+                  triggerLabel: html`<span class="info-icon ml-8 mr-8"
+                    >ℹ︎</span
+                  >`,
                   children: html`
                     <div class="mb-8 mt-8"><strong>Starting date</strong></div>
                     <div class="info-message mb-8 mt-8">
@@ -247,7 +249,7 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
           >Or enter data as JSON:
 
           <${Popover}
-            triggerLabel=${html`<span class="info-icon ml-8">ℹ︎</span>`}
+            triggerLabel=${html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`}
             children=${html`
               <div class="mb-8 mt-8"><strong>Why json?</strong></div>
               <div class="info-message mb-8 mt-8">
@@ -377,7 +379,7 @@ ${decryptedMessage}</textarea
           <label for="myDerivedSecret"
             >Your partical derived secret:
             ${h(Popover, {
-              triggerLabel: html`<span class="info-icon ml-8">ℹ︎</span>`,
+              triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
                 <div class="mb-8 mt-8"><strong>Derived secret</strong></div>
                 <div class="info-message mb-8 mt-8">

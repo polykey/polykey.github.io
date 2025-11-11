@@ -5,8 +5,8 @@
 
 .popover {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0; /* or left: 0; as you prefer */
+  top: calc(100% + 12px);
+
   min-width: 380px;
   padding: 12px 14px;
   border-radius: 12px;
@@ -32,4 +32,38 @@
   border: none;
   padding: 0;
   cursor: pointer;
+}
+
+/* The caret */
+.popover::before {
+  content: "";
+  position: absolute;
+  top: -8px; /* moves caret above the popover */
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: 0;
+  height: 0;
+
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid rgba(47, 27, 86, 0.95); /* match background */
+}
+
+/* optional: border outline on the caret */
+.popover::after {
+  content: "";
+  position: absolute;
+  top: -9px; /* slightly above to appear like border */
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: 0;
+  height: 0;
+
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 9px solid rgba(255, 255, 255, 0.22);
+  opacity: 0.7; /* light border look */
+  z-index: -1;
 }

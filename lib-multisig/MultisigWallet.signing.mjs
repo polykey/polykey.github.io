@@ -12,6 +12,7 @@ import { base58decode, base58encode } from "../utils/base58.mjs";
 import { KeyMapSet } from "./MultisigWallet.funcs.mjs";
 import {
   are_equal,
+  isInMainSubgroup,
   key_compare,
   privKeyToPubKey,
   sc_add,
@@ -147,6 +148,18 @@ export const get_partial_signature = async (
       }
       if (nonces.some((n) => n.length !== 32)) {
         throw new Error("Unexpected nonce length in message");
+      }
+
+      for (const nonce of nonces) {
+        if (!isInMainSubgroup(nonce)) {
+          throw new Error("Invalid nonce: small order point");
+        }
+        if (are_equal(nonce, ZERO_POINT)) {
+          throw new Error("Invalid nonce: zero point");
+        }
+        if (are_equal(nonce, ZERO_SCALAR)) {
+          throw new Error("Invalid nonce: zero scalar");
+        }
       }
       const pubkey = base58decode(json.pubkey);
       return {
@@ -417,6 +430,17 @@ export const combine_partial_signatures = (
   const noncePublic = partialSignatures[0].nonce;
   if (!partialSignatures.every((m) => are_equal(m.nonce, noncePublic))) {
     throw new Error("Nonce mismatch in partial signature messages");
+  }
+  {
+    if (!isInMainSubgroup(noncePublic)) {
+      throw new Error("Invalid nonce: small order point");
+    }
+    if (are_equal(noncePublic, ZERO_POINT)) {
+      throw new Error("Invalid nonce: zero point");
+    }
+    if (are_equal(noncePublic, ZERO_SCALAR)) {
+      throw new Error("Invalid nonce: zero scalar");
+    }
   }
 
   partialSignatures

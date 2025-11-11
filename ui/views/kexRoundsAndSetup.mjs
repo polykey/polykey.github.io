@@ -27,31 +27,9 @@ export function SetupView({ onBackClick, onNextClick }) {
 
   const [isGenerateKey, setIsGenerateKey] = useState(true);
   const [manualKey, setManualKey] = useState("");
+  const [manualKeyError, setManualKeyError] = useState("");
   const [manualNonceBase, setManualNonceBase] = useState("");
-
-  const onNextClickInternal = () => {
-    if (isGenerateKey) {
-      setKeygenPhase(1);
-    } else {
-      try {
-        const key = hex_to_key(manualKey);
-        const nonceBase = hex_to_key(manualNonceBase);
-        const wallet = new MultisigWallet({
-          name: name,
-          privViewKey: walletNameToPrivViewKey(
-            name,
-            new Date().getTime() / 1000
-          ),
-          privSpendKey: key,
-          areKeysFromRegularWallet: false,
-          r_secret_base: nonceBase,
-        });
-        onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionKey);
-      } catch (error) {
-        console.error("Invalid key format");
-      }
-    }
-  };
+  const [manualNonceBaseError, setManualNonceBaseError] = useState("");
 
   useEffect(() => {
     if (keygenPhase === 0) {
@@ -79,7 +57,7 @@ export function SetupView({ onBackClick, onNextClick }) {
           areKeysFromRegularWallet: false,
           r_secret_base: nonceBase,
         });
-        onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionKey);
+        onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionPassword1);
       }, AFTER_GEN_DELAY_MS);
 
       return () => clearTimeout(timeout);
@@ -90,7 +68,57 @@ export function SetupView({ onBackClick, onNextClick }) {
 
   const [isSaveInLocalStorageChecked, setIsSaveInLocalStorageChecked] =
     useState(true);
-  const [encryptionKey, setEncryptionKey] = useState("");
+  const [encryptionPassword1, setEncryptionPassword1] = useState("");
+  const [encryptionPassword2, setEncryptionPassword2] = useState("");
+  const [encryptionPasswordError, setEncryptionPasswordError] = useState("");
+
+  const onNextClickInternal = () => {
+    let hasPasswordMismatchError = false;
+    if (
+      (encryptionPassword1 || encryptionPassword2) &&
+      encryptionPassword1 !== encryptionPassword2
+    ) {
+      setEncryptionPasswordError("Passwords do not match");
+      hasPasswordMismatchError = true;
+    } else {
+      setEncryptionPasswordError("");
+    }
+
+    if (isGenerateKey) {
+      if (hasPasswordMismatchError || !isNameValid) {
+        return;
+      }
+      setKeygenPhase(1);
+    } else {
+      let key;
+      try {
+        key = hex_to_key(manualKey);
+        setManualKeyError("");
+      } catch (error) {
+        setManualKeyError("Invalid hex format");
+      }
+
+      let nonceBase;
+      try {
+        nonceBase = hex_to_key(manualNonceBase);
+        setManualNonceBaseError("");
+      } catch (error) {
+        setManualNonceBaseError("Invalid hex format");
+      }
+      if (!key || !nonceBase || hasPasswordMismatchError || !isNameValid) {
+        return;
+      }
+
+      const wallet = new MultisigWallet({
+        name: name,
+        privViewKey: walletNameToPrivViewKey(name, new Date().getTime() / 1000),
+        privSpendKey: key,
+        areKeysFromRegularWallet: false,
+        r_secret_base: nonceBase,
+      });
+      onNextClick(wallet, !isSaveInLocalStorageChecked, encryptionPassword1);
+    }
+  };
 
   return html`<div class="container">
     <div class="card">
@@ -99,7 +127,7 @@ export function SetupView({ onBackClick, onNextClick }) {
         ${keygenPhase === 0
           ? html`
               <div class=${"form-field " + (isNameValid ? "" : "error")}>
-                <label for="walletName"
+                <label for="walletIdentity"
                   >Enter name for this wallet:
                   ${h(Popover, {
                     triggerLabel: html`<span class="info-icon ml-8 mr-8"
@@ -110,15 +138,16 @@ export function SetupView({ onBackClick, onNextClick }) {
                       <div class="info-message mb-8 mt-8">
                         This wallet name will be encoded in the round 1 key
                         exchange message as your identity. That's why it is
-                        limited to ${config.useZeroStartDate ? 31 : 29}
+                        limited to ${config.useZeroStartDate ? 31 : 29} ${" "}
                         characters.
                       </div>
                     `,
                   })}
                 </label>
                 <input
-                  id="walletName"
+                  id="walletIdentity"
                   type="text"
+                  autocomplete="one-time-code"
                   placeholder=""
                   value=${name}
                   onInput=${(/** @type {any} */ e) => setName(e.target.value)}
@@ -145,8 +174,11 @@ export function SetupView({ onBackClick, onNextClick }) {
                     </div>`}
               </div>
               ${isSaveInLocalStorageChecked
-                ? html`<div class="form-field">
-                    <label for="encryptionKey"
+                ? html`<div
+                    class=${"form-field " +
+                    (encryptionPasswordError ? "error" : "")}
+                  >
+                    <label for="encryptionKey1"
                       >Encryption password (optional):
                       ${h(Popover, {
                         triggerLabel: html`<span class="info-icon ml-8 mr-8"
@@ -158,19 +190,34 @@ export function SetupView({ onBackClick, onNextClick }) {
                           </div>
                           <div class="info-message mb-8 mt-8">
                             This password will be used to encrypt your wallet
-                            data in browser storage.
+                            data in browser storage or when you export it.
                           </div>
                         `,
                       })}
                     </label>
                     <input
-                      id="encryptionKey"
-                      type="text"
+                      id="encryptionKey1"
+                      type="password"
+                      autocomplete="one-time-code"
                       placeholder="Enter encryption password"
-                      value=${encryptionKey}
+                      value=${encryptionPassword1}
                       onInput=${(/** @type {any} */ e) =>
-                        setEncryptionKey(e.target.value)}
+                        setEncryptionPassword1(e.target.value)}
                     />
+                    <input
+                      id="encryptionKey2"
+                      type="password"
+                      autocomplete="one-time-code"
+                      placeholder="Repeat encryption password"
+                      value=${encryptionPassword2}
+                      onInput=${(/** @type {any} */ e) =>
+                        setEncryptionPassword2(e.target.value)}
+                    />
+                    ${encryptionPasswordError
+                      ? html`<div class="error-message">
+                          ${encryptionPasswordError}
+                        </div>`
+                      : null}
                     <div class="info-message">
                       If provided, this password will be used to encrypt your
                       wallet data in browser storage.
@@ -197,7 +244,9 @@ export function SetupView({ onBackClick, onNextClick }) {
               </div>
 
               ${!isGenerateKey
-                ? html`<div class="form-field">
+                ? html`<div
+                      class=${"form-field " + (manualKeyError ? "error" : "")}
+                    >
                       <label for="privateKey"
                         >Private key:
                         ${h(Popover, {
@@ -209,7 +258,7 @@ export function SetupView({ onBackClick, onNextClick }) {
                               <strong>Private key</strong>
                             </div>
                             <div class="info-message mb-8 mt-8">
-                              This is you main private key, in hex
+                              This is you main private key, 32 bytes in hex
                             </div>
                           `,
                         })}
@@ -222,8 +271,16 @@ export function SetupView({ onBackClick, onNextClick }) {
                         onInput=${(/** @type {any} */ e) =>
                           setManualKey(e.target.value)}
                       />
+                      ${manualKeyError
+                        ? html`<div class="error-message">
+                            ${manualKeyError}
+                          </div>`
+                        : null}
                     </div>
-                    <div class="form-field">
+                    <div
+                      class=${"form-field " +
+                      (manualNonceBaseError ? "error" : "")}
+                    >
                       <label for="signingNonceBase"
                         >Secret key for signing:
                         ${h(Popover, {
@@ -250,6 +307,11 @@ export function SetupView({ onBackClick, onNextClick }) {
                         onInput=${(/** @type {any} */ e) =>
                           setManualNonceBase(e.target.value)}
                       />
+                      ${manualNonceBaseError
+                        ? html`<div class="error-message">
+                            ${manualNonceBaseError}
+                          </div>`
+                        : null}
                     </div> `
                 : null}
             `

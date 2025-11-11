@@ -4,7 +4,6 @@ import { signObject, verifySignedObject } from "../utils/ed25519json.mjs";
 import {
   ed25519pointToX25519point,
   x25519pointToEd25519point,
-  x25519sharedSecret,
 } from "../lib-ed25519/x25519.mjs";
 import { base58decode, base58encode } from "../utils/base58.mjs";
 import { KeyMapSet } from "./MultisigWallet.funcs.mjs";
@@ -37,6 +36,9 @@ export const x25519_get_derived_partial_secrets = (
 
   if (!isInMainSubgroup(ed25519_emphemeral_publickey)) {
     throw new Error("Invalid emphemeral public key: small order point");
+  }
+  if (are_equal(ed25519_emphemeral_publickey, ZERO_POINT)) {
+    throw new Error("Invalid signing public key: zero point");
   }
 
   const origins = opts.m_multisig_privkeys

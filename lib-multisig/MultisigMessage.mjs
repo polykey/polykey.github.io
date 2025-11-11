@@ -155,7 +155,7 @@ export function unpackMultisigMessageRound1(str) {
     throw new Error("Bad signature");
   }
 
-  if (!isInMainSubgroup(m_signing_pubkey) === false) {
+  if (!isInMainSubgroup(m_signing_pubkey)) {
     throw new Error("Invalid signing public key: small order point");
   }
 
@@ -214,11 +214,11 @@ export function unpackMultisigMessageRoundN(str) {
     throw new Error("Bad length at the end");
   }
 
-  if (!isInMainSubgroup(m_signing_pubkey) === false) {
+  if (!isInMainSubgroup(m_signing_pubkey)) {
     throw new Error("Invalid signing public key: small order point");
   }
   for (const pk of m_msg_pubkeys) {
-    if (!isInMainSubgroup(pk) === false) {
+    if (!isInMainSubgroup(pk)) {
       throw new Error("Invalid message public key: small order point");
     }
   }

@@ -377,82 +377,103 @@ export function App() {
     return html`<div class="container">
       <div class="card">
         <div>
-          <h1 class="text-center">Multisig</h1>
+          <h1 class="text-center">PolyKey</h1>
 
-          <p class="lead">
-            A tool for creating aggregated keys to sign and decrypt messages in
-            zero-trust environments, built on MuSig and Monero multisig.
-          </p>
-          <br />
-          ${/* TODO: Add an icon here or image? */ ""}
-          ${wallets.map((walletInfo, index) => {
-            const info = walletInfo.encryptedWithMeta.isEncrypted
-              ? null
-              : parseUnencryptedWallet(walletInfo.encryptedWithMeta);
+          ${wallets.length === 0
+            ? html`
+                <p class="lead mb-8">
+                  - Create aggregated cryptographic Ed25519/X25519 keys
+                </p>
+                <p class="lead mb-8">
+                  - Sign and decrypt with a threshold — not all members required
+                </p>
+                <p class="lead mb-8">- Designed for zero-trust collaboration</p>
+                <p class="lead mb-8">
+                  - The final private key is never known to anyone
+                </p>
+                <p class="lead mb-8">- Based on Monero Multisig</p>
+              `
+            : html`
+                <p class="lead mb-8">
+                  A tool for constructing aggregated keys with threshold signing
+                  and decryption: securely operate in zero-trust environments
+                  without requiring all participants. Based on MuSig and Monero
+                  multisig.
+                </p>
 
-            const walletSmall = !info
-              ? "🔒"
-              : info._m_threshold === 0
-              ? "(not initialized)"
-              : info._m_kex_rounds_complete <
-                info._m_signers.length - info._m_threshold + 1 + 1
-              ? `${info._m_threshold}-of-${
-                  info._m_signers.length
-                } on kex round ${info._m_kex_rounds_complete + 1}/${
-                  info._m_signers.length - info._m_threshold + 1 + 1
-                }`
-              : `ready ${info._m_threshold}-of-${info._m_signers.length}`;
-            const walletSmallClass = !info
-              ? "text-muted"
-              : info._m_threshold > 0 &&
-                info._m_kex_rounds_complete >=
-                  info._m_signers.length - info._m_threshold + 1 + 1
-              ? ""
-              : "text-muted";
+                ${wallets.map((walletInfo, index) => {
+                  const info = walletInfo.encryptedWithMeta.isEncrypted
+                    ? null
+                    : parseUnencryptedWallet(walletInfo.encryptedWithMeta);
 
-            return html`
-              <button
-                class="button button-wallet"
-                onClick=${() => {
-                  setCurrentWalletPublicKey(
-                    walletInfo.encryptedWithMeta.pubSpendKey
-                  );
-                }}
-              >
-                <div class="flex-row-space-between">
-                  <div class="flex-column-flex-start">
-                    <span
-                      >${walletInfo.encryptedWithMeta.name || "(no name)"}
-                    </span>
-                    <small class=${walletSmallClass}>${walletSmall}</small>
-                  </div>
-                  <button
-                    class="icon-button text-muted"
-                    onClick=${(/** @type {MouseEvent} */ e) => {
-                      e.stopPropagation();
-                      if (
-                        confirm(
-                          `Are you sure you want to remove wallet '${walletInfo.encryptedWithMeta.name}'?`
-                        )
-                      ) {
-                        if (walletInfo.encryptedWithMeta.isRamOnly === false) {
-                          removeWalletFromLocalStorage(
-                            walletInfo.encryptedWithMeta
-                          );
-                        }
-                        setWallets((old) =>
-                          old.filter((w) => w !== walletInfo)
+                  const walletSmall = !info
+                    ? "🔒"
+                    : info._m_threshold === 0
+                    ? "(not initialized)"
+                    : info._m_kex_rounds_complete <
+                      info._m_signers.length - info._m_threshold + 1 + 1
+                    ? `${info._m_threshold}-of-${
+                        info._m_signers.length
+                      } on kex round ${info._m_kex_rounds_complete + 1}/${
+                        info._m_signers.length - info._m_threshold + 1 + 1
+                      }`
+                    : `ready ${info._m_threshold}-of-${info._m_signers.length}`;
+                  const walletSmallClass = !info
+                    ? "text-muted"
+                    : info._m_threshold > 0 &&
+                      info._m_kex_rounds_complete >=
+                        info._m_signers.length - info._m_threshold + 1 + 1
+                    ? ""
+                    : "text-muted";
+
+                  return html`
+                    <button
+                      class="button button-wallet"
+                      onClick=${() => {
+                        setCurrentWalletPublicKey(
+                          walletInfo.encryptedWithMeta.pubSpendKey
                         );
-                      }
-                    }}
-                    title="Remove wallet"
-                  >
-                    🗑
-                  </button>
-                </div>
-              </button>
-            `;
-          })}
+                      }}
+                    >
+                      <div class="flex-row-space-between">
+                        <div class="flex-column-flex-start">
+                          <span
+                            >${walletInfo.encryptedWithMeta.name || "(no name)"}
+                          </span>
+                          <small class=${walletSmallClass}
+                            >${walletSmall}</small
+                          >
+                        </div>
+                        <button
+                          class="icon-button text-muted"
+                          onClick=${(/** @type {MouseEvent} */ e) => {
+                            e.stopPropagation();
+                            if (
+                              confirm(
+                                `Are you sure you want to remove wallet '${walletInfo.encryptedWithMeta.name}'?`
+                              )
+                            ) {
+                              if (
+                                walletInfo.encryptedWithMeta.isRamOnly === false
+                              ) {
+                                removeWalletFromLocalStorage(
+                                  walletInfo.encryptedWithMeta
+                                );
+                              }
+                              setWallets((old) =>
+                                old.filter((w) => w !== walletInfo)
+                              );
+                            }
+                          }}
+                          title="Remove wallet"
+                        >
+                          🗑
+                        </button>
+                      </div>
+                    </button>
+                  `;
+                })}
+              `}
 
           <div class="starting-buttons-container">
             <button

@@ -145,3 +145,7 @@ test("Subgroup 2", () => {
 test("zero point", () => {
   assert.strictEqual(is_zero(ge_frombytes(ZERO_POINT)), true);
 });
+
+test("zero point", () => {
+  assert.deepStrictEqual(ZERO_POINT, new Uint8Array([1, ...Array(31).fill(0)]));
+});

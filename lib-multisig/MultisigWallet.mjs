@@ -1,4 +1,4 @@
-import { addKeys, ZERO_POINT } from "../lib-ed25519/utils.mjs";
+import { addKeys, ZERO_POINT, ZERO_SCALAR } from "../lib-ed25519/utils.mjs";
 import { keccak256_arrays } from "../lib-hashes/keccak.hash_arrays.mjs";
 import { array_to_hex, hex_to_array } from "../utils/bytes.mjs";
 import {
@@ -641,6 +641,11 @@ export class MultisigWallet {
         );
       }
       if (are_equal(signer, ZERO_POINT)) {
+        throw new Error(
+          "multisig account: tried to set signers, but a signer pubkey is invalid."
+        );
+      }
+      if (are_equal(signer, ZERO_SCALAR)) {
         throw new Error(
           "multisig account: tried to set signers, but a signer pubkey is invalid."
         );

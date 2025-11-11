@@ -17,7 +17,7 @@
  * }} MultisigMessageN
  */
 
-import { ZERO_POINT } from "../lib-ed25519/utils.mjs";
+import { ZERO_POINT, ZERO_SCALAR } from "../lib-ed25519/utils.mjs";
 import { keccak256_arrays } from "../lib-hashes/keccak.hash_arrays.mjs";
 import { base58decode, base58encode } from "../utils/base58.mjs";
 import { joinBuffers } from "../utils/bytes.mjs";
@@ -163,6 +163,9 @@ export function unpackMultisigMessageRound1(str) {
   if (are_equal(m_signing_pubkey, ZERO_POINT)) {
     throw new Error("Invalid signing public key: zero point");
   }
+  if (are_equal(m_signing_pubkey, ZERO_SCALAR)) {
+    throw new Error("Invalid signing public key: zero scalar");
+  }
 
   return {
     isRound1: true,
@@ -225,12 +228,19 @@ export function unpackMultisigMessageRoundN(str) {
   if (are_equal(m_signing_pubkey, ZERO_POINT)) {
     throw new Error("Invalid signing public key: zero point");
   }
+  if (are_equal(m_signing_pubkey, ZERO_SCALAR)) {
+    throw new Error("Invalid signing public key: zero scalar");
+  }
+
   for (const pk of m_msg_pubkeys) {
     if (!isInMainSubgroup(pk)) {
       throw new Error("Invalid message public key: small order point");
     }
     if (are_equal(pk, ZERO_POINT)) {
       throw new Error("Invalid signing public key: zero point");
+    }
+    if (are_equal(pk, ZERO_SCALAR)) {
+      throw new Error("Invalid signing public key: zero scalar");
     }
   }
 

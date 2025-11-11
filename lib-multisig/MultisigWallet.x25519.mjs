@@ -13,7 +13,12 @@ import {
   isInMainSubgroup,
   privKeyToPubKey,
 } from "./utils.mjs";
-import { addKeys, scalarmultKey, ZERO_POINT } from "../lib-ed25519/utils.mjs";
+import {
+  addKeys,
+  scalarmultKey,
+  ZERO_POINT,
+  ZERO_SCALAR,
+} from "../lib-ed25519/utils.mjs";
 
 /**
  * Data is in ed25519 format
@@ -39,6 +44,9 @@ export const x25519_get_derived_partial_secrets = (
   }
   if (are_equal(ed25519_emphemeral_publickey, ZERO_POINT)) {
     throw new Error("Invalid signing public key: zero point");
+  }
+  if (are_equal(ed25519_emphemeral_publickey, ZERO_SCALAR)) {
+    throw new Error("Invalid signing public key: zero scalar");
   }
 
   const origins = opts.m_multisig_privkeys

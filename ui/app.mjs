@@ -391,6 +391,7 @@ export function App() {
                 <p class="lead mb-8">
                   - The final private key is never known to anyone
                 </p>
+                <p class="lead mb-8">- Works with PGP</p>
                 <p class="lead mb-8">- Based on Monero Multisig</p>
               `
             : html`

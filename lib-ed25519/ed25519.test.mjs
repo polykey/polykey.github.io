@@ -16,7 +16,7 @@ import {
   hex_to_array,
 } from "../utils/bytes.mjs";
 import * as fs from "fs";
-import { ZERO_POINT } from "./utils.mjs";
+import { ZERO_POINT, ZERO_SCALAR } from "./utils.mjs";
 
 test("B", () => {
   assert.ok(!is_zero(B));
@@ -148,4 +148,15 @@ test("zero point", () => {
 
 test("zero point", () => {
   assert.deepStrictEqual(ZERO_POINT, new Uint8Array([1, ...Array(31).fill(0)]));
+});
+
+test("zero scalar", () => {
+  assert.deepStrictEqual(ZERO_SCALAR, new Uint8Array([...Array(32).fill(0)]));
+});
+
+test("zero scalar point", () => {
+  const point = ge_frombytes(ZERO_SCALAR);
+  assert.strictEqual(is_zero(point), false);
+  const pointL = point_power(point, L);
+  assert.strictEqual(is_zero(pointL), false);
 });

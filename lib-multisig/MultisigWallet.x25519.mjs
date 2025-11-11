@@ -111,6 +111,17 @@ export const x25519_join_derived_secrets = (
         "partial_derived_secrets element has invalid derivedSecret length"
       );
     }
+    for (const ds of derivedSecrets) {
+      if (!isInMainSubgroup(ds)) {
+        throw new Error("Invalid derived secret: small order point");
+      }
+      if (are_equal(ds, ZERO_POINT)) {
+        throw new Error("Invalid derived secret: zero point");
+      }
+      if (are_equal(ds, ZERO_SCALAR)) {
+        throw new Error("Invalid derived secret: zero scalar");
+      }
+    }
     const emphemeralKey = base58decode(parsed.emphemeralKey);
     if (emphemeralKey.length !== 32) {
       throw new Error(

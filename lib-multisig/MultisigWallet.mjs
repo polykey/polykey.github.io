@@ -933,10 +933,16 @@ export class MultisigWallet {
 
       for (let i = 0; i < nonceMsgs.length; i++) {
         const msg = nonceMsgs[i];
-        const parsed = JSON.parse(msg);
+        let parsed = JSON.parse(msg);
         if (!Array.isArray(parsed)) {
-          throw new Error("nonceMsgs[" + i + "] is not an array");
+          if (typeof parsed === "object") {
+            // Single message case
+            parsed = [parsed];
+          } else {
+            throw new Error("nonceMsgs[" + i + "] is not an object");
+          }
         }
+
         if (parsed.length !== messagesData.length) {
           throw new Error(
             "nonceMsgs[" + i + "] length does not match messagesData length"
@@ -958,7 +964,11 @@ export class MultisigWallet {
           )
         )
       );
-      return "[" + partialSignatures.join(",") + "]";
+      if (partialSignatures.length === 1) {
+        return partialSignatures[0];
+      } else {
+        return "[" + partialSignatures.join(",") + "]";
+      }
     },
 
     combine_partial_signatures: (
@@ -986,9 +996,15 @@ export class MultisigWallet {
 
       for (let i = 0; i < partialSignaturesMsgs.length; i++) {
         const msg = partialSignaturesMsgs[i];
-        const parsed = JSON.parse(msg);
+        let parsed = JSON.parse(msg);
         if (!Array.isArray(parsed)) {
-          throw new Error("partialSignaturesMsgs[" + i + "] is not an array");
+          if (typeof parsed === "object") {
+            parsed = [parsed];
+          } else {
+            throw new Error(
+              "partialSignaturesMsgs[" + i + "] is not an object"
+            );
+          }
         }
         if (parsed.length !== messagesHashes.length) {
           throw new Error(

@@ -122,6 +122,54 @@ describe("Multisig wallet tests", () => {
       }
 
       {
+        // Same as previous but using plural methods
+        const signingWallets = wallets.slice(0, threshold);
+
+        const file = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+        const noncesMsgs = await Promise.all(
+          signingWallets.map((w) =>
+            w.signing.get_nonces_msg_for_messages([file])
+          )
+        );
+
+        const partialSigs = await Promise.all(
+          signingWallets.map((w) =>
+            w.signing.get_partial_signatures([file], noncesMsgs)
+          )
+        );
+
+        const fileSha256Hash = new Uint8Array(
+          await crypto.subtle.digest("SHA-256", file.buffer)
+        );
+        const signaturesPerFiles = await Promise.all(
+          signingWallets.map((w) =>
+            w.signing.combine_partial_signatures_for_multiple_messages(
+              [fileSha256Hash],
+              partialSigs
+            )
+          )
+        );
+
+        const signature = signaturesPerFiles[0][0];
+
+        for (const sigs of signaturesPerFiles) {
+          assert.deepStrictEqual(
+            sigs[0],
+            signature,
+            "Combined signatures from different wallets do not match"
+          );
+        }
+
+        {
+          const pubPem = exportEd25519PublicKey(pubkey);
+          const publicKey = createPublicKey(pubPem);
+          const ok = verify(null, file, publicKey, signature);
+          assert.strictEqual(ok, true, "Signature verification failed");
+        }
+      }
+
+      {
         const signingWallets = wallets.slice(0, threshold);
 
         const files = [

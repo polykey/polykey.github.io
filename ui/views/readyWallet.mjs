@@ -8,7 +8,11 @@ import Popover from "../popover.mjs";
 import { privViewKeyToWalletName } from "../utils.mjs";
 import { SigningWizard } from "./signing.mjs";
 import { h } from "preact";
-import { PgpDecryptWizard, PgpPublicKeyExportWizard } from "./pgp.mjs";
+import {
+  PgpDecryptWizard,
+  PgpPublicKeyExportWizard,
+  PgpTextSigningWizard,
+} from "./pgp.mjs";
 import { assertNever } from "../../utils/assertNever.mjs";
 
 /**
@@ -22,7 +26,7 @@ export function ReadyWallet({ onExitClick, onDownloadClick, wallet }) {
   );
 
   const [state, setState] = useState(
-    /** @type {null | "signing" | "export-pgp-public-key" | "decrypt-pgp"} */ (
+    /** @type {null | "signing" |"signing-pgp-text"| "export-pgp-public-key" | "decrypt-pgp"} */ (
       null
     )
   );
@@ -38,6 +42,13 @@ export function ReadyWallet({ onExitClick, onDownloadClick, wallet }) {
       },
       wallet: wallet,
       ed25519_public_key_file_name,
+    });
+  } else if (state === "signing-pgp-text") {
+    return h(PgpTextSigningWizard, {
+      onExit: () => {
+        setState(null);
+      },
+      wallet: wallet,
     });
   } else if (state === "export-pgp-public-key") {
     return h(PgpPublicKeyExportWizard, {
@@ -112,26 +123,39 @@ export function ReadyWallet({ onExitClick, onDownloadClick, wallet }) {
 
           <div class="form-field">
             <label>Signing</label>
-            <button
-              class="button"
-              onClick=${() => {
-                setState("signing");
-              }}
-            >
-              Sign Ed25519 file
-            </button>
+            <div class="readywallet-parts-buttons-container">
+              <button
+                class="button"
+                onClick=${() => {
+                  setState("signing-pgp-text");
+                }}
+              >
+                Sign PGP message
+              </button>
+
+              <button
+                class="button"
+                onClick=${() => {
+                  setState("signing");
+                }}
+              >
+                Sign arbitrary Ed25519 file
+              </button>
+            </div>
           </div>
 
           <div class="form-field">
             <label>Decryption</label>
-            <button
-              class="button"
-              onClick=${() => {
-                setState("decrypt-pgp");
-              }}
-            >
-              Decrypt PGP message
-            </button>
+            <div class="readywallet-parts-buttons-container">
+              <button
+                class="button"
+                onClick=${() => {
+                  setState("decrypt-pgp");
+                }}
+              >
+                Decrypt PGP message
+              </button>
+            </div>
           </div>
 
           <div class="readywallet-bottom-buttons-container">

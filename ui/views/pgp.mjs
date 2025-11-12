@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { MultisigWallet } from "../../lib-multisig/MultisigWallet.mjs";
 import {
   SigningWizardExchangeFlow,
@@ -24,10 +24,12 @@ import {
   find_message_ecdh_pkesk,
   get_literal_data_packet,
   get_message_ecdh_session_key,
+  getCleartextSignedMessageV4,
 } from "../../lib-pgp/messages.mjs";
 import { getMultisigWalletCreationDate, splitKexMessages } from "./utils.mjs";
 import { sha256 } from "../../lib-hashes/sha256.mjs";
 import { config } from "../config.mjs";
+import { array_to_hex } from "../../utils/bytes.mjs";
 
 /**
  * @typedef {{name: string, email: string, endDate: string}} PgpCertificateData
@@ -473,4 +475,139 @@ ${decryptedMessage}</textarea
     </div>`,
   });
   //
+}
+
+/**
+
+ * @param {{onExit: () => void, onMessage: (message: string) => void}} param0
+ */
+export function PgpTextSigningEnterText({ onExit, onMessage }) {
+  const [message, setMessage] = useState("");
+
+  return WizardContainer({
+    uiInfo: {
+      header: "PGP Text Signing",
+    },
+    onExitClick: onExit,
+    onNextClick: () => {
+      onMessage(message);
+    },
+    children: html` <div class=${"form-field"}>
+      <label for="pgpCleartextMessage"
+        >Enter text message to sign:
+        ${h(Popover, {
+          triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
+          children: html`
+            <div class="mb-8 mt-8"><strong>PGP Cleartext signing</strong></div>
+            <div class="info-message mb-8 mt-8">
+              This will create a PGP cleartext signed message that can be
+              verified by anyone with your PGP public key.
+            </div>
+          `,
+        })}
+      </label>
+
+      <textarea
+        id="pgpCleartextMessage"
+        rows="20"
+        onInput=${(/** @type {any} */ e) => {
+          setMessage(e.target.value);
+        }}
+        value="${message}"
+      />
+    </div>`,
+  });
+}
+/**
+ *
+ * @param {{onExit: () => void, wallet: MultisigWallet}} param0
+ */
+export function PgpTextSigningWizard({ onExit, wallet }) {
+  const [message, setMessage] = useState("");
+
+  const [finalSignedMessage, setFinalSignedMessage] = useState("");
+
+  const publicKeyTimestamp = useMemo(() => {
+    const startDate = config.useZeroStartDate
+      ? new Date(0)
+      : getMultisigWalletCreationDate(wallet._m_signers_viewkeys);
+    return Math.floor(startDate.getTime() / 1000);
+  }, [wallet]);
+  const publicKey = useMemo(() => {
+    return wallet.m_keys.m_account_address.m_spend_public_key;
+  }, [wallet]);
+
+  const { hashToSign, hashOfHashToSign } = useMemo(() => {
+    const info = getCleartextSignedMessageV4(
+      {
+        publicKey,
+        publicKeyTimestamp,
+        signatureCreateTimestamp: publicKeyTimestamp,
+      },
+      message
+    );
+    const hashOfHash = new Uint8Array(sha256(info.hashToSign.buffer));
+
+    return { hashToSign: info.hashToSign, hashOfHashToSign: hashOfHash };
+  }, [message, wallet, publicKeyTimestamp, publicKey]);
+
+  if (!message) {
+    return h(PgpTextSigningEnterText, {
+      onExit: onExit,
+      onMessage: (msg) => {
+        setMessage(msg);
+      },
+    });
+  }
+
+  if (!finalSignedMessage) {
+    return h(SigningWizardExchangeFlow, {
+      onExit: onExit,
+      onDone: (fullSigs) => {
+        if (fullSigs.length !== 1) {
+          throw new Error("Expected exactly one signature");
+        }
+        const info = getCleartextSignedMessageV4(
+          {
+            publicKey,
+            publicKeyTimestamp,
+            signatureCreateTimestamp: publicKeyTimestamp,
+          },
+          message,
+          fullSigs[0]
+        );
+        setFinalSignedMessage(info.msgText);
+      },
+      messages: [{ data: hashToSign, sha256: hashOfHashToSign }],
+      wallet: wallet,
+      uiInfo: {
+        header: "Signing",
+        subheader: message.slice(0, 30) + (message.length > 30 ? "..." : ""),
+        description: array_to_hex(hashOfHashToSign),
+      },
+    });
+  }
+
+  return WizardContainer({
+    uiInfo: {
+      header: "PGP Text Signing",
+    },
+    onExitClick: onExit,
+    onNextClick: "done",
+    children: html` <div class=${"form-field"}>
+      <label for="pgpCleartextMessageSigned"
+        >Signed PGP cleartext message:
+      </label>
+
+      <textarea
+        id="pgpCleartextMessage"
+        rows="20"
+        onInput=${(/** @type {any} */ e) => {
+          setMessage(e.target.value);
+        }}
+        value="${finalSignedMessage}"
+        readonly
+      />
+    </div>`,
+  });
 }

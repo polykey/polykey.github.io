@@ -11,11 +11,19 @@ import {
   parseLiteralDataPacket,
   parsePackets,
   parsePublicOrPrivateKeyPacket,
+  parseSignaturePacket,
 } from "./packets.read.mjs";
-import { areBufsEqual, getPublicKeyFingerprint, kdf } from "./utils.mjs";
+import {
+  areBufsEqual,
+  getHash,
+  getPublicKeyFingerprint,
+  kdf,
+} from "./utils.mjs";
 import { assertNever } from "../utils/assertNever.mjs";
 import { joinBuffers } from "../utils/bytes.mjs";
 import { sha1 } from "../lib-hashes/sha1.mjs";
+import { getSignatureHashingData, verifySignature } from "./signatures.mjs";
+import { p } from "../lib-ed25519/ed25519.mjs";
 
 /**
  * @typedef {(
@@ -386,4 +394,107 @@ export async function get_literal_data_packet(packets) {
     }
   }
   throw new Error("No Literal Data Packet found");
+}
+
+/**
+ * @param {string} signedMessage
+ */
+export function parseArmoredSignedMessage(signedMessage) {
+  const lines = signedMessage.trim().split(/\r?\n/);
+  while (lines[0].trim() === "") {
+    lines.shift();
+  }
+  if (lines[0].trim() !== "-----BEGIN PGP SIGNED MESSAGE-----") {
+    throw new Error("Invalid signed message format");
+  }
+  let i = 1;
+  if (lines[i].startsWith("Hash: ")) {
+    i++;
+  }
+
+  // Skip empty line after headers
+  if (lines[i].trim() === "") {
+    i++;
+  }
+  const messageLines = [];
+  for (; i < lines.length; i++) {
+    if (lines[i].startsWith("-----BEGIN PGP SIGNATURE-----")) {
+      break;
+    }
+    let line = lines[i];
+    line = line.replace(/ $/, "").replace(/\t$/, "");
+    if (line.startsWith("- ")) {
+      line = line.slice(2);
+    }
+    messageLines.push(line);
+  }
+  const message = messageLines.join("\r\n");
+  const signatureLines = [];
+  for (; i < lines.length; i++) {
+    signatureLines.push(lines[i]);
+  }
+  const signatureArmored = signatureLines.join("\n");
+  return { message, signatureArmored };
+}
+
+/**
+ * @param {ReturnType<typeof parsePublicOrPrivateKeyPacket>} parsedKeyPacket
+ * @param {string | Uint8Array<ArrayBuffer>} message
+ * @param {import("./packets.read.mjs").PacketOfType<"signature">} sigPacket
+ */
+export function verifyCleartextMessageSignature(
+  parsedKeyPacket,
+  message,
+  sigPacket
+) {
+  const hashingData = getSignatureHashingData({
+    salt: sigPacket.salt,
+    version: sigPacket.version,
+    sigTypeName: sigPacket.sigTypeName,
+    hashAlgoName: sigPacket.hashAlgoName,
+    pubkeyAlgoName: sigPacket.pubkeyAlgoName,
+    sigHashedSubpackets: sigPacket.hashedSubpackets,
+    data: [
+      typeof message === "string" ? new TextEncoder().encode(message) : message,
+    ],
+  });
+
+  const hash = getHash(sigPacket.hashAlgoName, hashingData);
+
+  if (
+    hash[0] !== sigPacket.lastTwoBytesOfHash[0] ||
+    hash[1] !== sigPacket.lastTwoBytesOfHash[1]
+  ) {
+    throw new Error("Hash mismatch");
+  }
+
+  const primaryKeyPacketRepacked =
+    parsedKeyPacket.pubkeyAlgoName === "EdDSALegacy"
+      ? packPublicKeyPacket({
+          type: "public key",
+          isSubKey: parsedKeyPacket.isSubKey,
+          pubkey: parsedKeyPacket.pubkey,
+          pubkeyAlgoName: parsedKeyPacket.pubkeyAlgoName,
+          version: parsedKeyPacket.version,
+          timestamp: parsedKeyPacket.timestamp,
+          oidName: parsedKeyPacket.oidName,
+        })
+      : parsedKeyPacket.pubkeyAlgoName === "Ed25519"
+      ? packPublicKeyPacket({
+          type: "public key",
+          isSubKey: parsedKeyPacket.isSubKey,
+          pubkey: parsedKeyPacket.pubkey,
+          pubkeyAlgoName: parsedKeyPacket.pubkeyAlgoName,
+          version: parsedKeyPacket.version,
+          timestamp: parsedKeyPacket.timestamp,
+        })
+      : null;
+
+  if (!primaryKeyPacketRepacked) {
+    throw new Error(
+      "Not implemented private key repacking for non-EdDSALegacy due to types"
+    );
+  }
+
+  verifySignature(sigPacket, primaryKeyPacketRepacked, hash);
 }

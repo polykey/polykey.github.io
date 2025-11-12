@@ -131,6 +131,14 @@ export function getSignatureHashingData({
 
       hashData.push(dataItem);
     }
+  } else if (sigTypeName === "Text Signature") {
+    if (dataArray.length !== 1) {
+      throw new Error(
+        "Text Signature hashing data should contain exactly one item"
+      );
+    }
+    const dataItem = dataArray[0];
+    hashData.push(dataItem);
   } else {
     throw new Error(
       `Signature type not supported for special hashing: ${sigTypeName}`

@@ -12,8 +12,36 @@ import { sha512 } from "../lib-hashes/sha512.mjs";
 import { parseTransferablePublicKey } from "./transferrablePublicKey.parse.mjs";
 import { packPublicKeyPacket } from "./packets.pack.mjs";
 
-/*
-const msgSigned = `
+const msg1 = `-----BEGIN PGP SIGNED MESSAGE-----
+
+What we need from the grocery store:
+
+- - tofu
+- - vegetables
+- - noodles
+
+-----BEGIN PGP SIGNATURE-----
+
+wpgGARsKAAAAKQWCY5ijYyIhBssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce6
+2azJAAAAAGk2IHZJX1AhiJD39eLuPBgiUU9wUA9VHYblySHkBONKU/usJ9BvuAqo
+/FvLFuGWMbKAdA+epq7V4HOtAPlBWmU8QOd6aud+aSunHQaaEJ+iTFjP2OMW0KBr
+NK2ay45cX1IVAQ==
+-----END PGP SIGNATURE-----`;
+
+const key1 = `-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+xioGY4d/4xsAAAAg+U2nu0jWCmHlZ3BqZYfQMxmZu52JGggkLq2EVD34laPCsQYf
+GwoAAABCBYJjh3/jAwsJBwUVCg4IDAIWAAKbAwIeCSIhBssYbE8GCaaX5NUt+mxy
+KwwfHifBilZwj2Ul7Ce62azJBScJAgcCAAAAAK0oIBA+LX0ifsDm185Ecds2v8lw
+gyU2kCcUmKfvBXbAf6rhRYWzuQOwEn7E/aLwIwRaLsdry0+VcallHhSu4RN6HWaE
+QsiPlR4zxP/TP7mhfVEe7XWPxtnMUMtf15OyA51YBM4qBmOHf+MZAAAAIIaTJINn
++eUBXbki+PSAld2nhJh/LVmFsS+60WyvXkQ1wpsGGBsKAAAALAWCY4d/4wKbDCIh
+BssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce62azJAAAAAAQBIKbpGG2dWTX8
+j+VjFM21J0hqWlEg+bdiojWnKfA5AQpWUWtnNwDEM0g12vYxoWM8Y81W+bHBw805
+I8kWVkXU6vFOi+HWvv/ira7ofJu16NnoUkhclkUrk0mXubZvyl4GBg==
+-----END PGP PUBLIC KEY BLOCK-----`;
+
+const msg2 = `
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA256
 
@@ -33,7 +61,7 @@ mIym3c/qicp8DwUNASVtfokbIztwzwE=
 
 `;
 
-const privExported = `
+const key2 = `
 -----BEGIN PGP PRIVATE KEY BLOCK-----
 
 lFgEaQXd4RYJKwYBBAHaRw8BAQdA6T5sZ6eit5i+U6FoTFfbfA4HGMD6oH0uBE7J
@@ -50,64 +78,39 @@ zwEAqVlAkpXbw5J4IN6abbZuiQMdaioj70/yJfR4/x+osgQ=
 =+yvj
 -----END PGP PRIVATE KEY BLOCK-----
 `;
-*/
-
-const msg = `-----BEGIN PGP SIGNED MESSAGE-----
-
-What we need from the grocery store:
-
-- - tofu
-- - vegetables
-- - noodles
-
------BEGIN PGP SIGNATURE-----
-
-wpgGARsKAAAAKQWCY5ijYyIhBssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce6
-2azJAAAAAGk2IHZJX1AhiJD39eLuPBgiUU9wUA9VHYblySHkBONKU/usJ9BvuAqo
-/FvLFuGWMbKAdA+epq7V4HOtAPlBWmU8QOd6aud+aSunHQaaEJ+iTFjP2OMW0KBr
-NK2ay45cX1IVAQ==
------END PGP SIGNATURE-----`;
-
-const key = `-----BEGIN PGP PUBLIC KEY BLOCK-----
-
-xioGY4d/4xsAAAAg+U2nu0jWCmHlZ3BqZYfQMxmZu52JGggkLq2EVD34laPCsQYf
-GwoAAABCBYJjh3/jAwsJBwUVCg4IDAIWAAKbAwIeCSIhBssYbE8GCaaX5NUt+mxy
-KwwfHifBilZwj2Ul7Ce62azJBScJAgcCAAAAAK0oIBA+LX0ifsDm185Ecds2v8lw
-gyU2kCcUmKfvBXbAf6rhRYWzuQOwEn7E/aLwIwRaLsdry0+VcallHhSu4RN6HWaE
-QsiPlR4zxP/TP7mhfVEe7XWPxtnMUMtf15OyA51YBM4qBmOHf+MZAAAAIIaTJINn
-+eUBXbki+PSAld2nhJh/LVmFsS+60WyvXkQ1wpsGGBsKAAAALAWCY4d/4wKbDCIh
-BssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce62azJAAAAAAQBIKbpGG2dWTX8
-j+VjFM21J0hqWlEg+bdiojWnKfA5AQpWUWtnNwDEM0g12vYxoWM8Y81W+bHBw805
-I8kWVkXU6vFOi+HWvv/ira7ofJu16NnoUkhclkUrk0mXubZvyl4GBg==
------END PGP PUBLIC KEY BLOCK-----`;
 
 describe("Cleartext Signature Framework", () => {
-  it("Parse and validate signed message", async () => {
-    const { message, signatureArmored } = parseArmoredSignedMessage(msg);
+  for (const [msg, key, info] of [
+    [msg1, key1, "msg1 v6"],
+    [msg2, key2, "msg2 v4 with secret"],
+  ]) {
+    it(`Parse and validate signed message ${info}`, async () => {
+      const { message, signatureArmored } = parseArmoredSignedMessage(msg);
 
-    const sigUnarmored = parseArmored(signatureArmored);
-    const sigPackets = parsePackets(sigUnarmored.data);
-    const sigPacket = sigPackets
-      .map((p) => p.parsedPacket)
-      .find(
-        (p) => p.type === "signature" && p.sigTypeName === "Text Signature"
-      );
-    assert.ok(sigPacket);
-    if (
-      !(
-        sigPacket.type === "signature" &&
-        sigPacket.sigTypeName === "Text Signature"
-      )
-    ) {
-      throw new Error("Typecheck error");
-    }
+      const sigUnarmored = parseArmored(signatureArmored);
+      const sigPackets = parsePackets(sigUnarmored.data);
+      const sigPacket = sigPackets
+        .map((p) => p.parsedPacket)
+        .find(
+          (p) => p.type === "signature" && p.sigTypeName === "Text Signature"
+        );
+      assert.ok(sigPacket);
+      if (
+        !(
+          sigPacket.type === "signature" &&
+          sigPacket.sigTypeName === "Text Signature"
+        )
+      ) {
+        throw new Error("Typecheck error");
+      }
 
-    const keyPacket = parseTransferablePublicKey(parseArmored(key).data)[0]
-      .parsedPacket;
-    if (keyPacket.type !== "public key") {
-      throw new Error("Key packet is not public key");
-    }
+      const keyPacket = parseTransferablePublicKey(parseArmored(key).data)[0]
+        .parsedPacket;
+      if (keyPacket.type !== "public key" && keyPacket.type !== "secret key") {
+        throw new Error("Key packet is not public or private key");
+      }
 
-    verifyCleartextMessageSignature(keyPacket, message, sigPacket);
-  });
+      verifyCleartextMessageSignature(keyPacket, message, sigPacket);
+    });
+  }
 });

@@ -141,6 +141,7 @@ cccc`;
         {
           publicKey: keyPacket.pubkey,
           publicKeyTimestamp: keyPacket.timestamp,
+          signatureCreateTimestamp: 0,
         },
         message
       );
@@ -154,6 +155,7 @@ cccc`;
         {
           publicKey: keyPacket.pubkey,
           publicKeyTimestamp: keyPacket.timestamp,
+          signatureCreateTimestamp: 0,
         },
         message,
         sig

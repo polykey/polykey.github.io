@@ -559,12 +559,12 @@ export function packCleartextSignedMessage(
 
 /**
  *
- * @param {{publicKey: Uint8Array<ArrayBuffer>, publicKeyTimestamp: number}} param0
+ * @param {{publicKey: Uint8Array<ArrayBuffer>, publicKeyTimestamp: number, signatureCreateTimestamp: number}} param0
  * @param {string} message
  * @param {Uint8Array<ArrayBuffer>} [signature]
  */
 export function getCleartextSignedMessageV4(
-  { publicKey, publicKeyTimestamp },
+  { publicKey, publicKeyTimestamp, signatureCreateTimestamp },
   message,
   signature
 ) {
@@ -604,7 +604,7 @@ export function getCleartextSignedMessageV4(
       {
         isCritical: false,
         typeName: "Signature Creation Time",
-        timestamp: Math.floor(Date.now() / 1000),
+        timestamp: signatureCreateTimestamp,
       },
     ],
     unhashedSubpackets: [

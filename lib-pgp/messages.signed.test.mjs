@@ -1,16 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import {
+  normalizeCleartextMessage,
+  packCleartextSignedMessage,
   parseArmoredSignedMessage,
   verifyCleartextMessageSignature,
 } from "./messages.mjs";
-import { getHash, parseArmored } from "./utils.mjs";
-import { parsePackets } from "./packets.read.mjs";
+import { getHash, getPublicKeyFingerprint, parseArmored } from "./utils.mjs";
+import { parsePackets, parseSignaturePacket } from "./packets.read.mjs";
 import { getSignatureHashingData, verifySignature } from "./signatures.mjs";
 import { sha256 } from "../lib-hashes/sha256.mjs";
 import { sha512 } from "../lib-hashes/sha512.mjs";
 import { parseTransferablePublicKey } from "./transferrablePublicKey.parse.mjs";
-import { packPublicKeyPacket } from "./packets.pack.mjs";
+import { packPublicKeyPacket, packSignaturePacket } from "./packets.pack.mjs";
+import { getSecretKeysFromEd25519Secret } from "../lib-ed25519/utils.mjs";
+import { makeEd25519Signature } from "../utils/signatures.algos.mjs";
 
 const msg1 = `-----BEGIN PGP SIGNED MESSAGE-----
 
@@ -113,4 +117,130 @@ describe("Cleartext Signature Framework", () => {
       verifyCleartextMessageSignature(keyPacket, message, sigPacket);
     });
   }
+
+  describe("Creates valid signature", () => {
+    const keyPacket = parseTransferablePublicKey(parseArmored(key2).data)[0]
+      .parsedPacket;
+    if (keyPacket.type !== "secret key") {
+      throw new Error("Key packet is not public or private key");
+    }
+    if (keyPacket.pubkeyAlgoName !== "EdDSALegacy") {
+      throw new Error("Key packet is not EdDSALegacy");
+    }
+    if (keyPacket.version !== 4) {
+      throw new Error("Key packet is not version 4");
+    }
+
+    const message = `aaa
+bbb  \t 
+------
+cccc`;
+    it("msg2 sign and verify", () => {
+      const normalizedMessage = normalizeCleartextMessage(message);
+
+      const hashAlgo = "SHA512";
+
+      const primaryPublicKeyPacketBuf = packPublicKeyPacket({
+        version: 4,
+        pubkeyAlgoName: "EdDSALegacy",
+        pubkey: keyPacket.pubkey,
+        timestamp: keyPacket.timestamp,
+        isSubKey: false,
+        oidName: "Ed25519Legacy",
+        type: "public key",
+      });
+      const mainKeyFingerprint = getPublicKeyFingerprint(
+        primaryPublicKeyPacketBuf,
+        4
+      );
+
+      /** @type {ReturnType<typeof parseSignaturePacket>} */
+      const sigPacket = {
+        type: "signature",
+        version: keyPacket.version,
+        lastTwoBytesOfHash: new Uint8Array(2),
+        hashAlgoName: hashAlgo,
+        pubkeyAlgoName: keyPacket.pubkeyAlgoName,
+        sigTypeName: "Text Signature",
+        hashedSubpackets: [
+          {
+            isCritical: false,
+            typeName: "Issuer Fingerprint",
+            version: 4,
+            fingerprint: mainKeyFingerprint,
+          },
+          {
+            isCritical: false,
+            typeName: "Signature Creation Time",
+            timestamp: Math.floor(Date.now() / 1000),
+          },
+        ],
+        unhashedSubpackets: [
+          {
+            isCritical: false,
+            typeName: "Issuer Key ID",
+            keyid: mainKeyFingerprint.slice(-8),
+          },
+        ],
+        salt: null,
+        signature: {
+          r: new Uint8Array(0),
+          s: new Uint8Array(0),
+        },
+      };
+
+      const hashingData = getSignatureHashingData({
+        salt: null,
+        version: keyPacket.version,
+        pubkeyAlgoName: keyPacket.pubkeyAlgoName,
+        sigHashedSubpackets: sigPacket.hashedSubpackets,
+        data: [new TextEncoder().encode(normalizedMessage)],
+        hashAlgoName: hashAlgo,
+        sigTypeName: "Text Signature",
+      });
+      const hash = getHash(hashAlgo, hashingData);
+
+      const [privKey, privKeyNonceBase] = getSecretKeysFromEd25519Secret(
+        keyPacket.secretkey
+      );
+      const sig = makeEd25519Signature(privKey, privKeyNonceBase, hash);
+
+      sigPacket.signature.r = new Uint8Array(sig.slice(0, 32));
+      sigPacket.signature.s = new Uint8Array(sig.slice(32, 64));
+
+      sigPacket.lastTwoBytesOfHash[0] = hash[0];
+      sigPacket.lastTwoBytesOfHash[1] = hash[1];
+
+      const msgText = packCleartextSignedMessage(
+        normalizedMessage,
+        sigPacket,
+        false
+      );
+
+      console.info(msgText);
+      {
+        const { message, signatureArmored } =
+          parseArmoredSignedMessage(msgText);
+
+        const sigUnarmored = parseArmored(signatureArmored);
+        const sigPackets = parsePackets(sigUnarmored.data);
+        const sigPacket = sigPackets
+          .map((p) => p.parsedPacket)
+          .find(
+            (p) => p.type === "signature" && p.sigTypeName === "Text Signature"
+          );
+        assert.ok(sigPacket);
+        if (
+          !(
+            sigPacket.type === "signature" &&
+            sigPacket.sigTypeName === "Text Signature"
+          )
+        ) {
+          throw new Error("Typecheck error");
+        }
+
+        verifyCleartextMessageSignature(keyPacket, message, sigPacket);
+      }
+    });
+  });
 });

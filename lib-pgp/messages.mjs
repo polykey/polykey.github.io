@@ -5,7 +5,12 @@ import {
   symmetricIdToName,
   symmetricNameToId,
 } from "./names.mjs";
-import { packOid, packPublicKeyPacket } from "./packets.pack.mjs";
+import {
+  addPacketHeader,
+  packOid,
+  packPublicKeyPacket,
+  packSignaturePacket,
+} from "./packets.pack.mjs";
 import {
   parseCompressedDataPacket,
   parseLiteralDataPacket,
@@ -18,6 +23,7 @@ import {
   getHash,
   getPublicKeyFingerprint,
   kdf,
+  packArmored,
 } from "./utils.mjs";
 import { assertNever } from "../utils/assertNever.mjs";
 import { joinBuffers } from "../utils/bytes.mjs";
@@ -422,7 +428,7 @@ export function parseArmoredSignedMessage(signedMessage) {
       break;
     }
     let line = lines[i];
-    line = line.replace(/ $/, "").replace(/\t$/, "");
+    line = line.replace(/( |\t)*$/, "");
     if (line.startsWith("- ")) {
       line = line.slice(2);
     }
@@ -497,4 +503,56 @@ export function verifyCleartextMessageSignature(
   }
 
   verifySignature(sigPacket, primaryKeyPacketRepacked, hash);
+}
+
+/**
+ * @param {string} message
+ */
+export function normalizeCleartextMessage(message) {
+  const lines = message.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  const normalizedLines = lines.map((line) => line.replace(/( |\t)*$/, ""));
+  return normalizedLines.join("\r\n");
+}
+
+/**
+ *
+ * @param {string} normalizedMessage
+ * @param {import("./packets.read.mjs").PacketOfType<"signature">} sigPacket
+ * @param {boolean} isNewFormat
+ */
+export function packCleartextSignedMessage(
+  normalizedMessage,
+  sigPacket,
+  isNewFormat
+) {
+  const messageLines = normalizedMessage.split("\r\n");
+  if (messageLines.some((line) => line.includes("\n"))) {
+    throw new Error("Normalized message contains newline characters");
+  }
+  if (messageLines.some((line) => line.endsWith(" ") || line.endsWith("\t"))) {
+    throw new Error("Normalized message contains trailing whitespace");
+  }
+
+  const dashEscapedLines = messageLines.map((line) => {
+    if (line.startsWith("-")) {
+      return "- " + line;
+    }
+    return line;
+  });
+
+  const msgPart = [
+    "-----BEGIN PGP SIGNED MESSAGE-----",
+    "Hash: " + sigPacket.hashAlgoName,
+    "",
+    ...dashEscapedLines,
+  ].join("\n");
+  const sigPart = packArmored(
+    "SIGNATURE",
+    addPacketHeader(
+      packSignaturePacket(sigPacket),
+      "Signature Packet",
+      isNewFormat
+    )
+  );
+  return msgPart + "\n" + sigPart;
 }

@@ -501,7 +501,11 @@ export function PgpTextSigningEnterText({ onExit, onMessage }) {
             <div class="mb-8 mt-8"><strong>PGP Cleartext signing</strong></div>
             <div class="info-message mb-8 mt-8">
               This will create a PGP cleartext signed message that can be
-              verified by anyone with your PGP public key.
+              verified by anyone with exported PGP public key certificate.
+            </div>
+            <div class="info-message mb-8 mt-8">
+              Note that message must be exactly the same for all wallet
+              participants to create a valid multisig signature.
             </div>
           `,
         })}

@@ -556,3 +556,101 @@ export function packCleartextSignedMessage(
   );
   return msgPart + "\n" + sigPart;
 }
+
+/**
+ *
+ * @param {{publicKey: Uint8Array<ArrayBuffer>, publicKeyTimestamp: number}} param0
+ * @param {string} message
+ * @param {Uint8Array<ArrayBuffer>} [signature]
+ */
+export function getCleartextSignedMessageV4(
+  { publicKey, publicKeyTimestamp },
+  message,
+  signature
+) {
+  const normalizedMessage = normalizeCleartextMessage(message);
+
+  const hashAlgo = "SHA512";
+
+  const primaryPublicKeyPacketBuf = packPublicKeyPacket({
+    version: 4,
+    pubkeyAlgoName: "EdDSALegacy",
+    pubkey: publicKey,
+    timestamp: publicKeyTimestamp,
+    isSubKey: false,
+    oidName: "Ed25519Legacy",
+    type: "public key",
+  });
+  const mainKeyFingerprint = getPublicKeyFingerprint(
+    primaryPublicKeyPacketBuf,
+    4
+  );
+
+  /** @type {ReturnType<typeof parseSignaturePacket>} */
+  const sigPacket = {
+    type: "signature",
+    version: 4,
+    lastTwoBytesOfHash: new Uint8Array(2),
+    hashAlgoName: hashAlgo,
+    pubkeyAlgoName: "EdDSALegacy",
+    sigTypeName: "Text Signature",
+    hashedSubpackets: [
+      {
+        isCritical: false,
+        typeName: "Issuer Fingerprint",
+        version: 4,
+        fingerprint: mainKeyFingerprint,
+      },
+      {
+        isCritical: false,
+        typeName: "Signature Creation Time",
+        timestamp: Math.floor(Date.now() / 1000),
+      },
+    ],
+    unhashedSubpackets: [
+      {
+        isCritical: false,
+        typeName: "Issuer Key ID",
+        keyid: mainKeyFingerprint.slice(-8),
+      },
+    ],
+    salt: null,
+    signature: {
+      r: new Uint8Array(0),
+      s: new Uint8Array(0),
+    },
+  };
+
+  const hashingData = getSignatureHashingData({
+    salt: null,
+    version: sigPacket.version,
+    pubkeyAlgoName: sigPacket.pubkeyAlgoName,
+    sigHashedSubpackets: sigPacket.hashedSubpackets,
+    data: [new TextEncoder().encode(normalizedMessage)],
+    hashAlgoName: hashAlgo,
+    sigTypeName: "Text Signature",
+  });
+  const hash = getHash(hashAlgo, hashingData);
+
+  sigPacket.lastTwoBytesOfHash[0] = hash[0];
+  sigPacket.lastTwoBytesOfHash[1] = hash[1];
+
+  if (signature) {
+    if (signature.length !== 64) {
+      throw new Error("Invalid signature length");
+    }
+    sigPacket.signature.r = new Uint8Array(signature.slice(0, 32));
+    sigPacket.signature.s = new Uint8Array(signature.slice(32, 64));
+  }
+
+  const msgText = packCleartextSignedMessage(
+    normalizedMessage,
+    sigPacket,
+    false
+  );
+
+  return {
+    msgText,
+    hashToSign: hash,
+  };
+}

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { execSync, spawnSync } from "node:child_process";
-import { mkdtemp, mkdtempSync } from "node:fs";
+import { mkdtemp, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -151,47 +151,7 @@ test("Basic workflow", async ({ page: page1, browser }) => {
     await page1.getByRole("button", { name: "Next" }).click();
     await page2.getByRole("button", { name: "Next" }).click();
 
-    await expect
-      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
-      .not.toContain("calculating");
-    await expect
-      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
-      .not.toContain("calculating");
-
-    const nonce1 = await page1
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    const nonce2 = await page2
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    await page1
-      .getByRole("textbox", { name: "other" })
-      .fill([nonce1, nonce2].join("\n"));
-    await page2
-      .getByRole("textbox", { name: "other" })
-      .fill([nonce1, nonce2].join("\n"));
-
-    await page1.getByRole("button", { name: "Next" }).click();
-    await page2.getByRole("button", { name: "Next" }).click();
-
-    await expect
-      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
-      .not.toContain("calculating");
-    await expect
-      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
-      .not.toContain("calculating");
-
-    const partialSig1 = await page1
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    const partialSig2 = await page2
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    await page1
-      .getByRole("textbox", { name: "other" })
-      .fill([partialSig1, partialSig2].join("\n"));
-
-    await page1.getByRole("button", { name: "Next" }).click();
+    await nonceAndSigExchange(page1, page2);
 
     const certDownloadP = page1.waitForEvent("download");
     await page1.getByRole("button", { name: "Download" }).click();
@@ -199,16 +159,13 @@ test("Basic workflow", async ({ page: page1, browser }) => {
     console.info(`Downloaded file path: ${certificatePath}`);
 
     await page1.getByRole("button", { name: "Done" }).click();
-
-    await page2.getByRole("button", { name: "Cancel" }).click();
   });
+
+  const tmpDir = mkdtempSync(path.join(tmpdir(), "polykey-gpg-"));
+  console.info("Using temp GPG home:", tmpDir);
 
   let pgpMsgEncrypted = "";
   await test.step("Use GPG to encrypt message", async () => {
-    const tmpDir = mkdtempSync(path.join(tmpdir(), "polykey-gpg-"));
-
-    console.info("Using temp GPG home:", tmpDir);
-
     await new Promise((resolve) => setTimeout(resolve, 1));
 
     const importCmd = spawnSync(
@@ -306,4 +263,100 @@ test("Basic workflow", async ({ page: page1, browser }) => {
 
     await page1.getByRole("button", { name: "Done" }).click();
   });
+
+  await test.step("Sign a message", async () => {
+    await page1.getByRole("button", { name: "Sign PGP Message" }).click();
+    await page2.getByRole("button", { name: "Sign PGP Message" }).click();
+
+    const messageToSign = "Hello from PolyKey";
+
+    await page1.getByRole("textbox", { name: "Message" }).fill(messageToSign);
+    await page2.getByRole("textbox", { name: "Message" }).fill(messageToSign);
+
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Next" }).click();
+
+    await nonceAndSigExchange(page1, page2);
+
+    const signedMessage = await page1
+      .getByRole("textbox", { name: "Message" })
+      .inputValue();
+    console.info("Signed message:\n", signedMessage);
+    await page1.getByRole("button", { name: "Done" }).click();
+    expect(signedMessage).toContain("BEGIN PGP SIGNATURE");
+
+    await test.step("Verify signed message with GPG", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      const fsPath = path.join(tmpDir, "signed_msg.asc");
+      writeFileSync(fsPath, signedMessage, "utf-8");
+      const verify = spawnSync(
+        "gpg",
+        ["--verify", "--trust-model", "always", fsPath],
+        {
+          env: {
+            GNUPGHOME: tmpDir,
+          },
+        }
+      );
+      if (verify.status !== 0) {
+        console.error("GPG verify stderr:", verify.stderr.toString());
+        throw new Error("GPG verify failed");
+      }
+      const verifyStatus = verify.stderr.toString();
+      console.info("GPG verify status:\n", verifyStatus);
+      expect(verifyStatus).toContain("Good signature from");
+    });
+  });
 });
+
+/**
+ *
+ * @param {import("@playwright/test").Page} page1
+ * @param {import("@playwright/test").Page} page2
+ */
+async function nonceAndSigExchange(page1, page2) {
+  await test.step("Nonce and signature exchange", async () => {
+    await expect
+      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+    await expect
+      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+
+    const nonce1 = await page1
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    const nonce2 = await page2
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    await page1
+      .getByRole("textbox", { name: "other" })
+      .fill([nonce1, nonce2].join("\n"));
+    await page2
+      .getByRole("textbox", { name: "other" })
+      .fill([nonce1, nonce2].join("\n"));
+
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Next" }).click();
+
+    await expect
+      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+    await expect
+      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+
+    const partialSig1 = await page1
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    const partialSig2 = await page2
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    await page1
+      .getByRole("textbox", { name: "other" })
+      .fill([partialSig1, partialSig2].join("\n"));
+
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Cancel" }).click();
+  });
+}

@@ -604,7 +604,7 @@ export function PgpTextSigningWizard({ onExit, wallet }) {
       </label>
 
       <textarea
-        id="pgpCleartextMessage"
+        id="pgpCleartextMessageSigned"
         rows="20"
         onInput=${(/** @type {any} */ e) => {
           setMessage(e.target.value);

@@ -13,119 +13,137 @@ test("Basic workflow", async ({ page: page1, browser }) => {
   const page3 = await browser.newPage();
   await page3.goto("");
 
-  // Expect a title "to contain" a substring.
-  for (const [page, name, privKey, privSigningKey] of /** @type {const} */ ([
-    [
-      page1,
-      "W1",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb",
-    ],
-    [
-      page2,
-      "W2",
-      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdd",
-    ],
-    [
-      page3,
-      "W3",
-      "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138409",
-      "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138419",
-    ],
-  ])) {
-    await expect(page).toHaveTitle(/Poly Key/);
+  await test.step("Setup wallets", async () => {
+    // Expect a title "to contain" a substring.
+    for (const [page, name, privKey, privSigningKey] of /** @type {const} */ ([
+      [
+        page1,
+        "W1",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb",
+      ],
+      [
+        page2,
+        "W2",
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdd",
+      ],
+      [
+        page3,
+        "W3",
+        "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138409",
+        "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138419",
+      ],
+    ])) {
+      await expect(page).toHaveTitle(/Poly Key/);
 
-    await page.getByRole("button", { name: "Create New Wallet" }).click();
+      await page.getByRole("button", { name: "Create New Wallet" }).click();
 
-    await page.getByRole("textbox", { name: "name" }).fill(name);
+      await page.getByRole("textbox", { name: "name" }).fill(name);
 
-    await page.getByText("Generate private keys").click();
+      await page.getByText("Generate private keys").click();
 
-    await page.getByRole("textbox", { name: "private" }).fill(privKey);
-    await page.getByRole("textbox", { name: "signing" }).fill(privSigningKey);
-  }
+      await page.getByRole("textbox", { name: "private" }).fill(privKey);
+      await page.getByRole("textbox", { name: "signing" }).fill(privSigningKey);
+    }
 
-  await page3.getByPlaceholder("Enter encryption").fill("1234");
-  await page3.getByPlaceholder("Repeat encryption").fill("1234");
+    await page3.getByPlaceholder("Enter encryption").fill("1234");
+    await page3.getByPlaceholder("Repeat encryption").fill("1234");
 
-  for (const p of [page1, page2, page3]) {
-    await p.getByRole("button", { name: "Next" }).click();
-  }
+    for (const p of [page1, page2, page3]) {
+      await p.getByRole("button", { name: "Next" }).click();
+    }
 
-  await page3.getByRole("textbox").fill("1234");
-  await page3.getByRole("button", { name: "Next" }).click();
+    await page3.getByRole("textbox").fill("1234");
+    await page3.getByRole("button", { name: "Next" }).click();
 
-  for (const kexRound of [1, 2, 3]) {
-    await test.step("Key exchange round " + kexRound, async () => {
-      await test.step("Wait for headers " + kexRound, async () => {
+    for (const kexRound of [1, 2, 3]) {
+      await test.step("Key exchange round " + kexRound, async () => {
+        await test.step("Wait for headers " + kexRound, async () => {
+          for (const p of [page1, page2, page3]) {
+            await expect(
+              p.getByRole("heading", { name: `round ${kexRound}` })
+            ).toBeVisible();
+          }
+        });
+
+        const msg1 = await page1
+          .getByRole("textbox", { name: "your" })
+          .inputValue();
+        const msg2 = await page2
+          .getByRole("textbox", { name: "your" })
+          .inputValue();
+        const msg3 = await page3
+          .getByRole("textbox", { name: "your" })
+          .inputValue();
+
+        // console.info({ msg1, msg2, msg3, kexRound });
+
         for (const p of [page1, page2, page3]) {
-          await expect(
-            p.getByRole("heading", { name: `round ${kexRound}` })
-          ).toBeVisible();
+          await p
+            .getByRole("textbox", { name: "other" })
+            .fill([msg1, msg2, msg3].join("\n"));
+        }
+
+        if (kexRound === 1) {
+          for (const p of [page1, page2, page3]) {
+            await p.getByText("2-of-3").click();
+          }
+        }
+
+        for (const p of [page1, page2, page3]) {
+          const pageIdx = [page1, page2, page3].indexOf(p) + 1;
+          await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
+            // Need to poll because wallet is saving previous state, it takes time
+            // Very hacky
+            await expect
+              .poll(
+                async () => {
+                  const btn = p.getByRole("button", { name: "Next" });
+                  if (await btn.isVisible()) {
+                    await btn.click();
+                  }
+                  const isVisible = await p
+                    .getByRole("heading", {
+                      name:
+                        kexRound === 3 ? "is ready" : `round ${kexRound + 1}`,
+                    })
+                    .isVisible();
+                  // console.info(
+                  //   `Page ${pageIdx} round ${kexRound} -> ${
+                  //     kexRound + 1
+                  //   }: ${isVisible}`
+                  // );
+                  return isVisible;
+                },
+                {
+                  message: `P ${pageIdx}, wait next ${kexRound + 1}`,
+                  timeout: 10000,
+                  intervals: [100],
+                }
+              )
+              .toBe(true);
+          });
         }
       });
+    }
+  });
 
-      const msg1 = await page1
-        .getByRole("textbox", { name: "your" })
-        .inputValue();
-      const msg2 = await page2
-        .getByRole("textbox", { name: "your" })
-        .inputValue();
-      const msg3 = await page3
-        .getByRole("textbox", { name: "your" })
-        .inputValue();
+  await test.step("Reloading wallet 2 to check persistence", async () => {
+    await page2.reload();
+    await page2.getByRole("button", { name: "W2" }).click();
+    await expect(page2.getByText("is ready")).toBeVisible();
+  });
 
-      // console.info({ msg1, msg2, msg3, kexRound });
+  await test.step("Reloading wallet 3 to check persistence", async () => {
+    await page3.reload();
+    await page3.getByRole("button", { name: "W3" }).click();
+    await page3.getByRole("textbox", { name: "password" }).fill("1234");
+    await page3.getByRole("button", { name: "next" }).click();
+    await expect(page3.getByText("is ready")).toBeVisible();
+  });
 
-      for (const p of [page1, page2, page3]) {
-        await p
-          .getByRole("textbox", { name: "other" })
-          .fill([msg1, msg2, msg3].join("\n"));
-      }
-
-      if (kexRound === 1) {
-        for (const p of [page1, page2, page3]) {
-          await p.getByText("2-of-3").click();
-        }
-      }
-
-      for (const p of [page1, page2, page3]) {
-        const pageIdx = [page1, page2, page3].indexOf(p) + 1;
-        await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
-          // Need to poll because wallet is saving previous state, it takes time
-          // Very hacky
-          await expect
-            .poll(
-              async () => {
-                const btn = p.getByRole("button", { name: "Next" });
-                if (await btn.isVisible()) {
-                  await btn.click();
-                }
-                const isVisible = await p
-                  .getByRole("heading", {
-                    name: kexRound === 3 ? "is ready" : `round ${kexRound + 1}`,
-                  })
-                  .isVisible();
-                // console.info(
-                //   `Page ${pageIdx} round ${kexRound} -> ${
-                //     kexRound + 1
-                //   }: ${isVisible}`
-                // );
-                return isVisible;
-              },
-              {
-                message: `P ${pageIdx}, wait next ${kexRound + 1}`,
-                timeout: 10000,
-                intervals: [100],
-              }
-            )
-            .toBe(true);
-        });
-      }
-    });
-  }
-
+  let certificatePath = "";
   await test.step("Export certificate", async () => {
     await page1.getByRole("button", { name: "Export PGP certificate" }).click();
     await page2.getByRole("button", { name: "Export PGP certificate" }).click();
@@ -177,115 +195,115 @@ test("Basic workflow", async ({ page: page1, browser }) => {
 
     const certDownloadP = page1.waitForEvent("download");
     await page1.getByRole("button", { name: "Download" }).click();
-    const certificatePath = await (await certDownloadP).path();
+    certificatePath = await (await certDownloadP).path();
     console.info(`Downloaded file path: ${certificatePath}`);
 
     await page1.getByRole("button", { name: "Done" }).click();
 
     await page2.getByRole("button", { name: "Cancel" }).click();
+  });
 
-    let pgpMsgEncrypted = "";
-    await test.step("Use GPG to encrypt message", async () => {
-      const tmpDir = mkdtempSync(path.join(tmpdir(), "polykey-gpg-"));
+  let pgpMsgEncrypted = "";
+  await test.step("Use GPG to encrypt message", async () => {
+    const tmpDir = mkdtempSync(path.join(tmpdir(), "polykey-gpg-"));
 
-      console.info("Using temp GPG home:", tmpDir);
+    console.info("Using temp GPG home:", tmpDir);
 
-      await new Promise((resolve) => setTimeout(resolve, 1));
+    await new Promise((resolve) => setTimeout(resolve, 1));
 
-      const importCmd = spawnSync(
-        "gpg",
-        ["--batch", "--yes", "--import", certificatePath],
-        {
-          env: {
-            GNUPGHOME: tmpDir,
-          },
-        }
-      );
-      if (importCmd.status !== 0) {
-        console.error("GPG import stderr:", importCmd.stderr.toString());
-        throw new Error("GPG import failed");
-      }
-      console.info(importCmd.stdout.toString());
-
-      const allKeysStr = spawnSync("gpg", ["--list-keys", "--with-colons"], {
+    const importCmd = spawnSync(
+      "gpg",
+      ["--batch", "--yes", "--import", certificatePath],
+      {
         env: {
           GNUPGHOME: tmpDir,
         },
-      }).stdout.toString();
-
-      // Get the last key fingerprint, it is x25519 key
-      const match = allKeysStr.match(/([0-9A-F]{40})/g)?.pop();
-      console.info("GPG keys:\n", allKeysStr);
-      console.info("Extracted fingerprint:", match);
-
-      if (!match) {
-        throw new Error("Failed to extract GPG key fingerprint");
       }
+    );
+    if (importCmd.status !== 0) {
+      console.error("GPG import stderr:", importCmd.stderr.toString());
+      throw new Error("GPG import failed");
+    }
+    console.info(importCmd.stdout.toString());
 
-      await new Promise((resolve) => setTimeout(resolve, 1));
+    const allKeysStr = spawnSync("gpg", ["--list-keys", "--with-colons"], {
+      env: {
+        GNUPGHOME: tmpDir,
+      },
+    }).stdout.toString();
 
-      const enc = spawnSync(
-        "gpg",
-        [
-          "--batch",
-          "--yes",
-          "--trust-model",
-          "always",
-          "--encrypt",
-          "--armor",
-          "-r",
-          match,
-        ],
-        {
-          input: "Hello, world!",
-          env: {
-            GNUPGHOME: tmpDir,
-          },
-        }
-      );
-      if (enc.status !== 0) {
-        console.error("GPG encrypt stderr:", enc.stderr.toString());
-        throw new Error("GPG encrypt failed");
+    // Get the last key fingerprint, it is x25519 key
+    const match = allKeysStr.match(/([0-9A-F]{40})/g)?.pop();
+    console.info("GPG keys:\n", allKeysStr);
+    console.info("Extracted fingerprint:", match);
+
+    if (!match) {
+      throw new Error("Failed to extract GPG key fingerprint");
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1));
+
+    const enc = spawnSync(
+      "gpg",
+      [
+        "--batch",
+        "--yes",
+        "--trust-model",
+        "always",
+        "--encrypt",
+        "--armor",
+        "-r",
+        match,
+      ],
+      {
+        input: "Hello, world!",
+        env: {
+          GNUPGHOME: tmpDir,
+        },
       }
-      console.info("GPG encrypted message:\n", enc.stdout.toString());
-      pgpMsgEncrypted = enc.stdout.toString();
-    });
+    );
+    if (enc.status !== 0) {
+      console.error("GPG encrypt stderr:", enc.stderr.toString());
+      throw new Error("GPG encrypt failed");
+    }
+    console.info("GPG encrypted message:\n", enc.stdout.toString());
+    pgpMsgEncrypted = enc.stdout.toString();
+  });
 
-    await test.step("Decrypt PGP message", async () => {
-      await page1.getByRole("button", { name: "Decrypt PGP message" }).click();
-      await page2.getByRole("button", { name: "Decrypt PGP message" }).click();
+  await test.step("Decrypt PGP message", async () => {
+    await page1.getByRole("button", { name: "Decrypt PGP message" }).click();
+    await page2.getByRole("button", { name: "Decrypt PGP message" }).click();
 
-      await page1
-        .getByRole("textbox", { name: "PGP Message" })
-        .fill(pgpMsgEncrypted);
-      await page2
-        .getByRole("textbox", { name: "PGP Message" })
-        .fill(pgpMsgEncrypted);
+    await page1
+      .getByRole("textbox", { name: "PGP Message" })
+      .fill(pgpMsgEncrypted);
+    await page2
+      .getByRole("textbox", { name: "PGP Message" })
+      .fill(pgpMsgEncrypted);
 
-      await page1.getByRole("button", { name: "Next" }).click();
-      await page2.getByRole("button", { name: "Next" }).click();
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Next" }).click();
 
-      const partialSecret1 = await page1
-        .getByRole("textbox", { name: "your" })
-        .inputValue();
-      const partialSecret2 = await page2
-        .getByRole("textbox", { name: "your" })
-        .inputValue();
-      await page1
-        .getByRole("textbox", { name: "other" })
-        .fill([partialSecret1, partialSecret2].join("\n"));
+    const partialSecret1 = await page1
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    const partialSecret2 = await page2
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    await page1
+      .getByRole("textbox", { name: "other" })
+      .fill([partialSecret1, partialSecret2].join("\n"));
 
-      await page1.getByRole("button", { name: "Next" }).click();
+    await page1.getByRole("button", { name: "Next" }).click();
 
-      await page2.getByRole("button", { name: "Cancel" }).click();
+    await page2.getByRole("button", { name: "Cancel" }).click();
 
-      const decryptedMessage = await page1
-        .getByRole("textbox", { name: "Decrypted Message" })
-        .inputValue();
-      console.info("Decrypted message:", decryptedMessage);
-      expect(decryptedMessage).toBe("Hello, world!");
+    const decryptedMessage = await page1
+      .getByRole("textbox", { name: "Decrypted Message" })
+      .inputValue();
+    console.info("Decrypted message:", decryptedMessage);
+    expect(decryptedMessage).toBe("Hello, world!");
 
-      await page1.getByRole("button", { name: "Done" }).click();
-    });
+    await page1.getByRole("button", { name: "Done" }).click();
   });
 });

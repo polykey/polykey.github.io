@@ -4,6 +4,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
+    "test:pw": "npx playwright test",
+    "test:pw:open": "npx playwright test --ui",
     "build": "tsc --noEmit",
     "start": "http-server -c-1 .",
     "postinstall": "cp ./node_modules/preact/dist/preact.module.js ./node_modules/preact/hooks/dist/hooks.module.js ./node_modules/htm/dist/htm.module.js ./ui/thirdparty/"

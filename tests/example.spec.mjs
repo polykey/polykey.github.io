@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { execSync, spawnSync } from "node:child_process";
 import { mkdtemp, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 test("Basic workflow", async ({ page: page1, browser }) => {
   await page1.goto("");
@@ -184,7 +186,8 @@ test("Basic workflow", async ({ page: page1, browser }) => {
 
     let pgpMsgEncrypted = "";
     await test.step("Use GPG to encrypt message", async () => {
-      const tmpDir = mkdtempSync("polykey-test");
+      const tmpDir = mkdtempSync(path.join(tmpdir(), "polykey-gpg-"));
+
       console.info("Using temp GPG home:", tmpDir);
 
       await new Promise((resolve) => setTimeout(resolve, 1));

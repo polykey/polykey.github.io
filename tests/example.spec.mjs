@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("has title", async ({ page: page1, browser }) => {
+test("Basic workflow", async ({ page: page1, browser }) => {
   await page1.goto("");
 
   const page2 = await browser.newPage();
@@ -56,9 +56,9 @@ test("has title", async ({ page: page1, browser }) => {
     await test.step("Key exchange round " + kexRound, async () => {
       await test.step("Wait for headers " + kexRound, async () => {
         for (const p of [page1, page2, page3]) {
-          await p
-            .getByRole("heading", { name: `round ${kexRound}` })
-            .isVisible();
+          await expect(
+            p.getByRole("heading", { name: `round ${kexRound}` })
+          ).toBeVisible();
         }
       });
 
@@ -71,6 +71,8 @@ test("has title", async ({ page: page1, browser }) => {
       const msg3 = await page3
         .getByRole("textbox", { name: "your" })
         .inputValue();
+
+      console.info({ msg1, msg2, msg3, kexRound });
 
       for (const p of [page1, page2, page3]) {
         await p
@@ -85,10 +87,38 @@ test("has title", async ({ page: page1, browser }) => {
       }
 
       for (const p of [page1, page2, page3]) {
-        await p.getByRole("button", { name: "Next" }).click();
+        const pageIdx = [page1, page2, page3].indexOf(p) + 1;
+        await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
+          // Need to poll because wallet is saving previous state, it takes time
+          // Very hacky
+          await expect
+            .poll(
+              async () => {
+                const btn = p.getByRole("button", { name: "Next" });
+                if (await btn.isVisible()) {
+                  await btn.click();
+                }
+                const isVisible = await p
+                  .getByRole("heading", {
+                    name: kexRound === 3 ? "is ready" : `round ${kexRound + 1}`,
+                  })
+                  .isVisible();
+                console.info(
+                  `Page ${pageIdx} round ${kexRound} -> ${
+                    kexRound + 1
+                  }: ${isVisible}`
+                );
+                return isVisible;
+              },
+              {
+                message: `P ${pageIdx}, wait next ${kexRound + 1}`,
+                timeout: 10000,
+                intervals: [100],
+              }
+            )
+            .toBe(true);
+        });
       }
     });
   }
-
-  await page1.getByRole("button", { name: "Finalize Wallet" }).click();
 });

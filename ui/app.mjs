@@ -42,7 +42,7 @@ function CurrentWallet({
   createdAt,
   onUpdateWallet,
 }) {
-  const [state, setState] = useState(
+  const [pureState, setState] = useState(
     /**
      * @type {(
      * {type: "prompt-password", passwordText: string} |
@@ -75,7 +75,7 @@ function CurrentWallet({
   }, [isEncrypted, encryptedWallet]);
 
   useEffect(() => {
-    if (state.type !== "decrypting") {
+    if (pureState.type !== "decrypting") {
       return;
     }
     let cancelled = false;
@@ -84,7 +84,7 @@ function CurrentWallet({
       {
         encryptedData: encryptedWallet,
       },
-      state.passwordText
+      pureState.passwordText
     )
       .then((w) => {
         if (cancelled) {
@@ -93,7 +93,7 @@ function CurrentWallet({
         setState({
           type: "decrypted",
           wallet: w,
-          passwordText: state.passwordText,
+          passwordText: pureState.passwordText,
         });
       })
       .catch((e) => {
@@ -108,16 +108,16 @@ function CurrentWallet({
     return () => {
       cancelled = true;
     };
-  }, [state]);
+  }, [pureState]);
 
   useEffect(() => {
-    if (state.type !== "encrypting") {
+    if (pureState.type !== "encrypting") {
       return;
     }
 
     let cancelled = false;
 
-    encryptWalletAndAddMeta(state.wallet, createdAt, state.passwordText)
+    encryptWalletAndAddMeta(pureState.wallet, createdAt, pureState.passwordText)
       .then((encrypted) => {
         if (cancelled) {
           return;
@@ -125,8 +125,8 @@ function CurrentWallet({
         onUpdateWallet(encrypted);
         setState({
           type: "decrypted",
-          wallet: state.wallet,
-          passwordText: state.passwordText,
+          wallet: pureState.wallet,
+          passwordText: pureState.passwordText,
         });
       })
       .catch((e) => {
@@ -142,12 +142,12 @@ function CurrentWallet({
     return () => {
       cancelled = true;
     };
-  }, [state]);
+  }, [pureState]);
 
-  /** @type {typeof state} */
-  const joinedState =
+  /** @type {typeof pureState} */
+  const state =
     walletNoPassword === null
-      ? state
+      ? pureState
       : typeof walletNoPassword === "string"
       ? {
           type: "error",
@@ -158,26 +158,23 @@ function CurrentWallet({
           wallet: walletNoPassword,
           passwordText: "",
         };
-  if (joinedState.type === "error") {
+  if (state.type === "error") {
     return WalletOpenContainer({
       onExitClick: onExitClick,
       onNextClick: "none",
       children: html`<h2>Error</h2>
-        <div class="">${joinedState.message}</div>`,
+        <div class="">${state.message}</div>`,
     });
-  } else if (
-    joinedState.type === "prompt-password" ||
-    joinedState.type === "decrypting"
-  ) {
+  } else if (state.type === "prompt-password" || state.type === "decrypting") {
     return WalletOpenContainer({
       onExitClick: onExitClick,
       onNextClick:
-        joinedState.type === "decrypting"
+        state.type === "decrypting"
           ? "none"
           : () => {
               setState({
                 type: "decrypting",
-                passwordText: joinedState.passwordText,
+                passwordText: state.passwordText,
               });
             },
       children: html`<div>
@@ -194,16 +191,13 @@ function CurrentWallet({
                 passwordText: target.value,
               });
             }}
-            value="${joinedState.passwordText}"
+            value="${state.passwordText}"
           />
         </div>
       </div>`,
     });
-  } else if (
-    joinedState.type === "encrypting" ||
-    joinedState.type === "decrypted"
-  ) {
-    const wallet = joinedState.wallet;
+  } else if (state.type === "encrypting" || state.type === "decrypted") {
+    const wallet = state.wallet;
 
     const isNotReady =
       wallet._m_threshold === 0 ||
@@ -235,7 +229,7 @@ function CurrentWallet({
       />`;
     }
   } else {
-    return assertNever(joinedState);
+    return assertNever(state);
   }
 }
 

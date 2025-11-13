@@ -53,31 +53,41 @@ test("has title", async ({ page: page1, browser }) => {
   await page3.getByRole("button", { name: "Next" }).click();
 
   for (const kexRound of [1, 2, 3]) {
-    const msg1 = await page1
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    const msg2 = await page2
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
-    const msg3 = await page3
-      .getByRole("textbox", { name: "your" })
-      .inputValue();
+    await test.step("Key exchange round " + kexRound, async () => {
+      await test.step("Wait for headers " + kexRound, async () => {
+        for (const p of [page1, page2, page3]) {
+          await p
+            .getByRole("heading", { name: `round ${kexRound}` })
+            .isVisible();
+        }
+      });
 
-    for (const p of [page1, page2, page3]) {
-      await p
-        .getByRole("textbox", { name: "other" })
-        .fill([msg1, msg2, msg3].join("\n"));
-    }
+      const msg1 = await page1
+        .getByRole("textbox", { name: "your" })
+        .inputValue();
+      const msg2 = await page2
+        .getByRole("textbox", { name: "your" })
+        .inputValue();
+      const msg3 = await page3
+        .getByRole("textbox", { name: "your" })
+        .inputValue();
 
-    if (kexRound === 1) {
       for (const p of [page1, page2, page3]) {
-        await p.getByText("2-of-3").click();
+        await p
+          .getByRole("textbox", { name: "other" })
+          .fill([msg1, msg2, msg3].join("\n"));
       }
-    }
 
-    for (const p of [page1, page2, page3]) {
-      await p.getByRole("button", { name: "Next" }).click();
-    }
+      if (kexRound === 1) {
+        for (const p of [page1, page2, page3]) {
+          await p.getByText("2-of-3").click();
+        }
+      }
+
+      for (const p of [page1, page2, page3]) {
+        await p.getByRole("button", { name: "Next" }).click();
+      }
+    });
   }
 
   await page1.getByRole("button", { name: "Finalize Wallet" }).click();

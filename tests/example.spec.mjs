@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { execSync, spawnSync } from "node:child_process";
+import { mkdtemp, mkdtempSync } from "node:fs";
 
 test("Basic workflow", async ({ page: page1, browser }) => {
   await page1.goto("");
@@ -72,7 +74,7 @@ test("Basic workflow", async ({ page: page1, browser }) => {
         .getByRole("textbox", { name: "your" })
         .inputValue();
 
-      console.info({ msg1, msg2, msg3, kexRound });
+      // console.info({ msg1, msg2, msg3, kexRound });
 
       for (const p of [page1, page2, page3]) {
         await p
@@ -103,11 +105,11 @@ test("Basic workflow", async ({ page: page1, browser }) => {
                     name: kexRound === 3 ? "is ready" : `round ${kexRound + 1}`,
                   })
                   .isVisible();
-                console.info(
-                  `Page ${pageIdx} round ${kexRound} -> ${
-                    kexRound + 1
-                  }: ${isVisible}`
-                );
+                // console.info(
+                //   `Page ${pageIdx} round ${kexRound} -> ${
+                //     kexRound + 1
+                //   }: ${isVisible}`
+                // );
                 return isVisible;
               },
               {
@@ -171,10 +173,116 @@ test("Basic workflow", async ({ page: page1, browser }) => {
 
     await page1.getByRole("button", { name: "Next" }).click();
 
+    const certDownloadP = page1.waitForEvent("download");
     await page1.getByRole("button", { name: "Download" }).click();
+    const certificatePath = await (await certDownloadP).path();
+    console.info(`Downloaded file path: ${certificatePath}`);
 
     await page1.getByRole("button", { name: "Done" }).click();
 
     await page2.getByRole("button", { name: "Cancel" }).click();
+
+    let pgpMsgEncrypted = "";
+    await test.step("Use GPG to encrypt message", async () => {
+      const tmpDir = mkdtempSync("polykey-test");
+      console.info("Using temp GPG home:", tmpDir);
+
+      await new Promise((resolve) => setTimeout(resolve, 1));
+
+      const importCmd = spawnSync(
+        "gpg",
+        ["--batch", "--yes", "--import", certificatePath],
+        {
+          env: {
+            GNUPGHOME: tmpDir,
+          },
+        }
+      );
+      if (importCmd.status !== 0) {
+        console.error("GPG import stderr:", importCmd.stderr.toString());
+        throw new Error("GPG import failed");
+      }
+      console.info(importCmd.stdout.toString());
+
+      const allKeysStr = spawnSync("gpg", ["--list-keys", "--with-colons"], {
+        env: {
+          GNUPGHOME: tmpDir,
+        },
+      }).stdout.toString();
+
+      // Get the last key fingerprint, it is x25519 key
+      const match = allKeysStr.match(/([0-9A-F]{40})/g)?.pop();
+      console.info("GPG keys:\n", allKeysStr);
+      console.info("Extracted fingerprint:", match);
+
+      if (!match) {
+        throw new Error("Failed to extract GPG key fingerprint");
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 1));
+
+      const enc = spawnSync(
+        "gpg",
+        [
+          "--batch",
+          "--yes",
+          "--trust-model",
+          "always",
+          "--encrypt",
+          "--armor",
+          "-r",
+          match,
+        ],
+        {
+          input: "Hello, world!",
+          env: {
+            GNUPGHOME: tmpDir,
+          },
+        }
+      );
+      if (enc.status !== 0) {
+        console.error("GPG encrypt stderr:", enc.stderr.toString());
+        throw new Error("GPG encrypt failed");
+      }
+      console.info("GPG encrypted message:\n", enc.stdout.toString());
+      pgpMsgEncrypted = enc.stdout.toString();
+    });
+
+    await test.step("Decrypt PGP message", async () => {
+      await page1.getByRole("button", { name: "Decrypt PGP message" }).click();
+      await page2.getByRole("button", { name: "Decrypt PGP message" }).click();
+
+      await page1
+        .getByRole("textbox", { name: "PGP Message" })
+        .fill(pgpMsgEncrypted);
+      await page2
+        .getByRole("textbox", { name: "PGP Message" })
+        .fill(pgpMsgEncrypted);
+
+      await page1.getByRole("button", { name: "Next" }).click();
+      await page2.getByRole("button", { name: "Next" }).click();
+
+      const partialSecret1 = await page1
+        .getByRole("textbox", { name: "your" })
+        .inputValue();
+      const partialSecret2 = await page2
+        .getByRole("textbox", { name: "your" })
+        .inputValue();
+      await page1
+        .getByRole("textbox", { name: "other" })
+        .fill([partialSecret1, partialSecret2].join("\n"));
+
+      await page1.getByRole("button", { name: "Next" }).click();
+
+      await page2.getByRole("button", { name: "Cancel" }).click();
+
+      const decryptedMessage = await page1
+        .getByRole("textbox", { name: "Decrypted Message" })
+        .inputValue();
+      console.info("Decrypted message:", decryptedMessage);
+      expect(decryptedMessage).toBe("Hello, world!");
+
+      await page1.getByRole("button", { name: "Done" }).click();
+    });
   });
 });

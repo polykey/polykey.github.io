@@ -121,4 +121,60 @@ test("Basic workflow", async ({ page: page1, browser }) => {
       }
     });
   }
+
+  await test.step("Export certificate", async () => {
+    await page1.getByRole("button", { name: "Export PGP certificate" }).click();
+    await page2.getByRole("button", { name: "Export PGP certificate" }).click();
+
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Next" }).click();
+
+    await expect
+      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+    await expect
+      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+
+    const nonce1 = await page1
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    const nonce2 = await page2
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    await page1
+      .getByRole("textbox", { name: "other" })
+      .fill([nonce1, nonce2].join("\n"));
+    await page2
+      .getByRole("textbox", { name: "other" })
+      .fill([nonce1, nonce2].join("\n"));
+
+    await page1.getByRole("button", { name: "Next" }).click();
+    await page2.getByRole("button", { name: "Next" }).click();
+
+    await expect
+      .poll(() => page1.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+    await expect
+      .poll(() => page2.getByRole("textbox", { name: "your" }).inputValue(), {})
+      .not.toContain("calculating");
+
+    const partialSig1 = await page1
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    const partialSig2 = await page2
+      .getByRole("textbox", { name: "your" })
+      .inputValue();
+    await page1
+      .getByRole("textbox", { name: "other" })
+      .fill([partialSig1, partialSig2].join("\n"));
+
+    await page1.getByRole("button", { name: "Next" }).click();
+
+    await page1.getByRole("button", { name: "Download" }).click();
+
+    await page1.getByRole("button", { name: "Done" }).click();
+
+    await page2.getByRole("button", { name: "Cancel" }).click();
+  });
 });

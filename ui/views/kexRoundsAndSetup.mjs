@@ -134,12 +134,21 @@ export function SetupView({ onBackClick, onNextClick }) {
                       >ℹ︎</span
                     >`,
                     children: html`
-                      <div class="mb-8 mt-8"><strong>Wallet name</strong></div>
-                      <div class="info-message mb-8 mt-8">
-                        This wallet name will be encoded in the round 1 key
-                        exchange message as your identity. That's why it is
-                        limited to ${config.useZeroStartDate ? 31 : 29} ${" "}
-                        characters.
+                      <div class="popover-header">Wallet Name</div>
+                      <div class="popover-body">
+                        <div class="popover-section">
+                          This wallet name will be encoded in the round 1 key
+                          exchange message as your identity.
+                        </div>
+                        <div class="popover-section">
+                          Choose a name that helps you and others identify this
+                          wallet during the multisig setup process.
+                        </div>
+                        <div class="popover-highlight">
+                          <strong>Character limit:</strong>
+                          ${config.useZeroStartDate ? 31 : 29} characters
+                          maximum
+                        </div>
                       </div>
                     `,
                   })}
@@ -185,12 +194,21 @@ export function SetupView({ onBackClick, onNextClick }) {
                           >ℹ︎</span
                         >`,
                         children: html`
-                          <div class="mb-8 mt-8">
-                            <strong>Encryption password</strong>
-                          </div>
-                          <div class="info-message mb-8 mt-8">
-                            This password will be used to encrypt your wallet
-                            data in browser storage or when you export it.
+                          <div class="popover-header">Encryption Password</div>
+                          <div class="popover-body">
+                            <div class="popover-section">
+                              This password will be used to encrypt your wallet
+                              data in browser storage and when you export it.
+                            </div>
+                            <div class="popover-warning">
+                              <span class="popover-warning-icon">⚠</span>
+                              If you forget this password, your wallet data
+                              cannot be recovered!
+                            </div>
+                            <div class="popover-highlight">
+                              <strong>Optional:</strong> Leave blank for no
+                              encryption
+                            </div>
                           </div>
                         `,
                       })}
@@ -254,11 +272,19 @@ export function SetupView({ onBackClick, onNextClick }) {
                             >ℹ︎</span
                           >`,
                           children: html`
-                            <div class="mb-8 mt-8">
-                              <strong>Private key</strong>
-                            </div>
-                            <div class="info-message mb-8 mt-8">
-                              This is you main private key, 32 bytes in hex
+                            <div class="popover-header">Private Key</div>
+                            <div class="popover-body">
+                              <div class="popover-section">
+                                This is your main private key for the multisig
+                                wallet.
+                              </div>
+                              <div class="popover-section">
+                                Example:
+                                <span class="popover-code">a1b2c3d4...</span>
+                              </div>
+                              <div class="popover-highlight">
+                                <strong>Format:</strong> 32 bytes in hexadecimal
+                              </div>
                             </div>
                           `,
                         })}
@@ -288,13 +314,21 @@ export function SetupView({ onBackClick, onNextClick }) {
                             >ℹ︎</span
                           >`,
                           children: html`
-                            <div class="mb-8 mt-8">
-                              <strong>Secret key</strong>
-                            </div>
-                            <div class="info-message mb-8 mt-8">
-                              This secret key is used to derive nonces for
-                              signing multisig messages. It must be kept private
-                              the same way as your private key.
+                            <div class="popover-header">Secret Signing Key</div>
+                            <div class="popover-body">
+                              <div class="popover-section">
+                                This secret key is used to derive nonces for
+                                signing multisig messages.
+                              </div>
+                              <div class="popover-warning">
+                                <span class="popover-warning-icon">⚠</span>
+                                Must be kept private the same way as your
+                                private key
+                              </div>
+                              <div class="popover-highlight">
+                                <strong>Security:</strong> Never share this key
+                                with anyone
+                              </div>
                             </div>
                           `,
                         })}

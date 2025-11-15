@@ -8,23 +8,37 @@
   top: calc(100% + 12px);
 
   min-width: 380px;
-  padding: 12px 14px;
+  max-width: 480px;
+  padding: 16px 18px;
   border-radius: 12px;
 
-  /*
-  background: #2f1b56; 
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.35);
-*/
   background: rgba(47, 27, 86, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(10px);
+
+  /* Enhanced shadow for better depth */
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 8px 16px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
 
   backdrop-filter: none; /* remove glass */
   z-index: 20;
 
   left: 50%; /* anchor to center of trigger */
   transform: translateX(-50%); /* pull back half width */
+
+  /* Smooth entrance animation */
+  animation: popover-enter 0.15s ease-out;
+}
+
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
 }
 
 .popover-trigger {
@@ -66,4 +80,59 @@
   border-bottom: 9px solid rgba(255, 255, 255, 0.22);
   opacity: 0.7; /* light border look */
   z-index: -1;
+}
+
+/* Popover content structure */
+.popover-header {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.popover-body {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e3dbf4;
+}
+
+.popover-section {
+  margin-bottom: 16px;
+}
+
+.popover-section:last-child {
+  margin-bottom: 0;
+}
+
+.popover-highlight {
+  background: rgba(181, 108, 255, 0.08);
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin: 4px 0 12px 0;
+  font-size: 13px;
+}
+
+.popover-code {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  color: #f0f0f0;
+}
+
+.popover-warning {
+  background: rgba(255, 156, 85, 0.1);
+  border: 1px solid rgba(255, 156, 85, 0.3);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+
+.popover-warning .popover-warning-icon {
+  color: #ff9c55;
+  font-weight: bold;
+  margin-right: 6px;
 }

@@ -173,6 +173,23 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
               }
             });
           } else {
+            {
+              // Just to save the wallet state for developing
+              const downloadPromise = p.waitForEvent("download");
+              await p.getByRole("button", { name: "⤓ Export" }).click();
+              const exportFilePath = await (await downloadPromise).path();
+              await p.goto("");
+
+              {
+                const stageFileName = path.join(
+                  "tests",
+                  "fixtures",
+                  "tmp",
+                  `W${pageIdx}-kex${kexRound || "ready"}.multisigwalletexport`
+                );
+                copyFileSync(exportFilePath, stageFileName);
+              }
+            }
             await test.step(`Wallet ${pageIdx} reload to check persistance`, async () => {
               await p.reload();
               await p.getByRole("button", { name: `W${pageIdx}` }).click();

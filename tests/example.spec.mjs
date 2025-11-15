@@ -89,79 +89,98 @@ test("Basic workflow", async ({ page: page1, browser }) => {
     await page4.getByRole("textbox").fill("4321");
     await page4.getByRole("button", { name: "Next" }).click();
 
-    for (const kexRound of [1, 2, 3, 4]) {
-      await test.step("Key exchange round " + kexRound, async () => {
-        await test.step("Wait for headers " + kexRound, async () => {
+    const kexRounds = [1, 2, 3, 4, null];
+    for (let i = 0; i < kexRounds.length - 1; i++) {
+      const kexRound = kexRounds[i];
+      const nextRound = kexRounds[i + 1];
+
+      const isLastKexRound = nextRound === null;
+      const isReady = i === kexRounds.length - 1;
+      const currentHeader = isReady ? "is ready" : `round ${kexRound}`;
+      const nextRoundHeader = isLastKexRound
+        ? "is ready"
+        : `round ${nextRound}`;
+
+      await test.step(`Setup round ${kexRound}`, async () => {
+        await test.step(`Wait for headers ${kexRound}`, async () => {
           for (const p of [page1, page2, page3, page4]) {
             await expect(
-              p.getByRole("heading", { name: `round ${kexRound}` })
+              p.getByRole("heading", { name: currentHeader })
             ).toBeVisible();
           }
         });
 
-        const msg1 = await page1
-          .getByRole("textbox", { name: "your" })
-          .inputValue();
-        const msg2 = await page2
-          .getByRole("textbox", { name: "your" })
-          .inputValue();
-        const msg3 = await page3
-          .getByRole("textbox", { name: "your" })
-          .inputValue();
-        const msg4 = await page4
-          .getByRole("textbox", { name: "your" })
-          .inputValue();
+        await test.step("Wallet 2 export/import", async () => {
+          //asdasd
+        });
 
-        // console.info({ msg1, msg2, msg3, msg4, kexRound });
+        if (kexRound !== null) {
+          await test.step(`Kex ${kexRound}`, async () => {
+            const msg1 = await page1
+              .getByRole("textbox", { name: "your" })
+              .inputValue();
+            const msg2 = await page2
+              .getByRole("textbox", { name: "your" })
+              .inputValue();
+            const msg3 = await page3
+              .getByRole("textbox", { name: "your" })
+              .inputValue();
+            const msg4 = await page4
+              .getByRole("textbox", { name: "your" })
+              .inputValue();
 
-        for (const p of [page1, page2, page3, page4]) {
-          await p
-            .getByRole("textbox", { name: "other" })
-            .fill([msg1, msg2, msg3, msg4].join("\n"));
-        }
+            // console.info({ msg1, msg2, msg3, msg4, kexRound });
 
-        if (kexRound === 1) {
-          for (const p of [page1, page2, page3, page4]) {
-            await p.getByText("2-of-4").click();
-          }
-        }
+            for (const p of [page1, page2, page3, page4]) {
+              await p
+                .getByRole("textbox", { name: "other" })
+                .fill([msg1, msg2, msg3, msg4].join("\n"));
+            }
 
-        for (const [p, pageIdx] of [page1, page2, page3, page4].map(
-          (p, i) => /** @type {const} */ ([p, i + 1])
-        )) {
-          const isLastRound = kexRound === 4;
+            if (kexRound === 1) {
+              for (const p of [page1, page2, page3, page4]) {
+                await p.getByText("2-of-4").click();
+              }
+            }
 
-          await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
-            // Need to poll because wallet is saving previous state, it takes time
-            // Very hacky
-            await expect
-              .poll(
-                async () => {
-                  const btn = p.getByRole("button", { name: "Next" });
-                  if (await btn.isVisible()) {
-                    await btn.click();
-                  }
-                  const isVisible = await p
-                    .getByRole("heading", {
-                      name: isLastRound ? "is ready" : `round ${kexRound + 1}`,
-                    })
-                    .isVisible();
-                  // console.info(
-                  //   `Page ${pageIdx} round ${kexRound} -> ${
-                  //     kexRound + 1
-                  //   }: ${isVisible}`
-                  // );
-                  return isVisible;
-                },
-                {
-                  message: `P ${pageIdx}, expecting ${
-                    isLastRound ? "is ready" : `round ${kexRound + 1}`
-                  }`,
-                  timeout: 10000,
-                  intervals: [100],
-                }
-              )
-              .toBe(true);
+            for (const [p, pageIdx] of [page1, page2, page3, page4].map(
+              (p, i) => /** @type {const} */ ([p, i + 1])
+            )) {
+              await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
+                // Need to poll because wallet is saving previous state, it takes time
+                // Very hacky
+                await expect
+                  .poll(
+                    async () => {
+                      const btn = p.getByRole("button", { name: "Next" });
+                      if (await btn.isVisible()) {
+                        await btn.click();
+                      }
+                      const isVisible = await p
+                        .getByRole("heading", {
+                          name: isLastKexRound
+                            ? "is ready"
+                            : `round ${kexRound + 1}`,
+                        })
+                        .isVisible();
+                      // console.info(
+                      //   `Page ${pageIdx} round ${kexRound} -> ${
+                      //     kexRound + 1
+                      //   }: ${isVisible}`
+                      // );
+                      return isVisible;
+                    },
+                    {
+                      message: `P ${pageIdx}, expecting ${
+                        isLastKexRound ? "is ready" : `round ${kexRound + 1}`
+                      }`,
+                      timeout: 10000,
+                      intervals: [100],
+                    }
+                  )
+                  .toBe(true);
+              });
+            }
           });
         }
       });

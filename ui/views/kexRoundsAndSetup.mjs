@@ -145,7 +145,7 @@ export function SetupView({ onBackClick, onNextClick }) {
                           wallet during the multisig setup process.
                         </div>
                         <div class="popover-highlight">
-                          <strong>Character limit:</strong>
+                          <strong>Character limit: </strong>
                           ${config.useZeroStartDate ? 31 : 29} characters
                           maximum
                         </div>
@@ -320,14 +320,13 @@ export function SetupView({ onBackClick, onNextClick }) {
                                 This secret key is used to derive nonces for
                                 signing multisig messages.
                               </div>
+                              <div class="popover-highlight">
+                                <strong>Format:</strong> 32 bytes in hexadecimal
+                              </div>
                               <div class="popover-warning">
                                 <span class="popover-warning-icon">⚠</span>
                                 Must be kept private the same way as your
                                 private key
-                              </div>
-                              <div class="popover-highlight">
-                                <strong>Security:</strong> Never share this key
-                                with anyone
                               </div>
                             </div>
                           `,

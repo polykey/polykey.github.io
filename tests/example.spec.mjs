@@ -122,12 +122,23 @@ test("Full workflow", async ({ page: page1, browser }) => {
 
               await expect(p.getByText("Works with PGP")).toBeVisible();
 
-              let dialogHandled = false;
-              p.once("dialog", (dialog) => {
+              let saveToStorageDialogHandled = false;
+              const onDialog = (
+                /** @type {import("@playwright/test").Dialog} */ dialog
+              ) => {
                 console.log(`DIALOG message:`, dialog.message());
-                dialogHandled = true;
-                return dialog.dismiss();
-              });
+                if (dialog.message().includes("storage")) {
+                  saveToStorageDialogHandled = true;
+                  return dialog.dismiss();
+                } else if (dialog.message().includes("password")) {
+                  return dialog.accept("" + (pageIdx === 4 ? "4321" : ""));
+                } else {
+                  throw new Error("Unexpected dialog: " + dialog.message());
+                }
+              };
+
+              p.on("dialog", onDialog);
+
               const fileChooserPromise = p.waitForEvent("filechooser");
               await p.getByRole("button", { name: "Import" }).click();
               const fileChooser = await fileChooserPromise;
@@ -135,7 +146,10 @@ test("Full workflow", async ({ page: page1, browser }) => {
               await expect(
                 p.getByRole("button", { name: `W${pageIdx}` })
               ).toBeVisible();
-              expect(dialogHandled).toBe(true);
+              expect(saveToStorageDialogHandled).toBe(true);
+
+              p.off("dialog", onDialog);
+
               await p.getByRole("button", { name: `W${pageIdx}` }).click();
               if (pageIdx === 4) {
                 await p.getByRole("textbox", { name: "password" }).fill("4321");

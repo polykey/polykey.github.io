@@ -35,7 +35,8 @@ describe("Storage module", () => {
       const encryptedWithMeta = await encryptWalletAndAddMeta(
         wallet,
         new Date().toISOString(),
-        password
+        password,
+        false
       );
 
       await saveWalletToLocalStorage(encryptedWithMeta);

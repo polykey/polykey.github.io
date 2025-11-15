@@ -29,6 +29,7 @@ import { WalletOpenContainer } from "./views/app.mjs";
  *  encryptedWallet: EncryptedWalletWithMeta['encryptedData'],
  *  createdAt: EncryptedWalletWithMeta['createdAt'],
  *  isEncrypted: EncryptedWalletWithMeta['isEncrypted'],  
+ *  isRamOnly: EncryptedWalletWithMeta['isRamOnly'],
  *  onExitClick: ()=>void,
  *  onDownloadClick: ()=>void,
  *  onUpdateWallet: (newWalletEncryptedData: EncryptedWalletWithMeta)=>void
@@ -39,6 +40,7 @@ function CurrentWallet({
   onExitClick,
   onDownloadClick,
   isEncrypted,
+  isRamOnly,
   createdAt,
   onUpdateWallet,
 }) {
@@ -117,7 +119,12 @@ function CurrentWallet({
 
     let cancelled = false;
 
-    encryptWalletAndAddMeta(pureState.wallet, createdAt, pureState.passwordText)
+    encryptWalletAndAddMeta(
+      pureState.wallet,
+      createdAt,
+      pureState.passwordText,
+      isRamOnly
+    )
       .then((encrypted) => {
         if (cancelled) {
           return;
@@ -142,7 +149,7 @@ function CurrentWallet({
     return () => {
       cancelled = true;
     };
-  }, [pureState]);
+  }, [pureState, isRamOnly, createdAt]);
 
   /** @type {typeof pureState} */
   const state =
@@ -314,7 +321,8 @@ export function App() {
     const newEncryptedWithMeta = await encryptWalletAndAddMeta(
       wallet,
       createdAt,
-      password
+      password,
+      isRamOnly
     );
     setWallets((old) => [
       ...old,
@@ -363,6 +371,7 @@ export function App() {
       onDownloadClick: onDownloadClick,
       onUpdateWallet: onWalletUpdate,
       isEncrypted: walletInfo.encryptedWithMeta.isEncrypted,
+      isRamOnly: walletInfo.encryptedWithMeta.isRamOnly,
       createdAt: walletInfo.encryptedWithMeta.createdAt,
     });
   }
@@ -511,7 +520,8 @@ export function App() {
         const newWalletEncryptedWithMeta = await encryptWalletAndAddMeta(
           newWallet,
           createdAt,
-          encryptionPassword
+          encryptionPassword,
+          isRamOnly
         );
 
         setWallets((old) => [

@@ -87,11 +87,13 @@ async function decrypt(data, password) {
  * @param {MultisigWallet} wallet
  * @param {string} createdAt
  * @param {string} encryptionKey
+ * @param {boolean} isRamOnly
  */
 export async function encryptWalletAndAddMeta(
   wallet,
   createdAt,
-  encryptionKey
+  encryptionKey,
+  isRamOnly
 ) {
   const walletDataJson = JSON.stringify(wallet.export());
   /** @type {EncryptedWalletWithMeta} */
@@ -105,7 +107,7 @@ export async function encryptWalletAndAddMeta(
     ),
     createdAt,
     isEncrypted: encryptionKey.length > 0,
-    isRamOnly: false,
+    isRamOnly,
   };
   return out;
 }

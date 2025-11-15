@@ -80,13 +80,20 @@ export function ReadyWallet({ onExitClick, onDownloadClick, wallet }) {
                 >${array_to_hex(aggregatedPublicKey)}
               </small>`,
               children: html`
-                <div class="text-left">
-                  <strong>This is the common public key between:</strong>
-                  <div class="info-message mb-8 mt-8">
-                    ${wallet._m_signers_viewkeys?.map(
-                      (vk, idx) =>
-                        html`<div>- ${privViewKeyToWalletName(vk).name}</div>`
-                    ) || null}
+                <div class="popover-header">Multisig Wallet Public Key</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    <div class="text-left">
+                      <strong>This is the common public key between:</strong>
+                      <div class="info-message mb-8 mt-8">
+                        ${wallet._m_signers_viewkeys?.map(
+                          (vk, idx) =>
+                            html`<div>
+                              - ${privViewKeyToWalletName(vk).name}
+                            </div>`
+                        ) || null}
+                      </div>
+                    </div>
                   </div>
                 </div>
               `,

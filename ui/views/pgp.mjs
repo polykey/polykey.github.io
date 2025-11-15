@@ -207,14 +207,16 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
                     >ℹ︎</span
                   >`,
                   children: html`
-                    <div class="mb-8 mt-8"><strong>Starting date</strong></div>
-                    <div class="info-message mb-8 mt-8">
-                      Each wallet participant provided a date in the round 1
-                      message. The median of them is used here.
-                    </div>
-                    <div class="info-message mb-8 mt-8">
-                      It cannot be changed because PGP decryption certificate
-                      data is derived from it.
+                    <div class="popover-header">Starting date</div>
+                    <div class="popover-body">
+                      <div class="popover-section">
+                        Each wallet participant provided a date in the round 1
+                        message. The median of them is used here.
+                      </div>
+                      <div class="popover-section">
+                        It cannot be changed because PGP decryption certificate
+                        data is derived from it.
+                      </div>
                     </div>
                   `,
                 })}
@@ -253,12 +255,14 @@ export function PgpPublicKeyExportWizard({ onExit, wallet }) {
           <${Popover}
             triggerLabel=${html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`}
             children=${html`
-              <div class="mb-8 mt-8"><strong>Why json?</strong></div>
-              <div class="info-message mb-8 mt-8">
-                It is required that all pariticipants in the multisig wallet use
-                the exact same PGP certificate data. To make it easier to share
-                and copy the data without errors, you can use the JSON
-                representation of the data.
+              <div class="popover-header">Why json?</div>
+              <div class="popover-body">
+                <div class="popover-section">
+                  It is required that all pariticipants in the multisig wallet
+                  use the exact same PGP certificate data. To make it easier to
+                  share and copy the data without errors, you can use the JSON
+                  representation of the data.
+                </div>
               </div>
             `}
           />
@@ -383,11 +387,17 @@ ${decryptedMessage}</textarea
             ${h(Popover, {
               triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
-                <div class="mb-8 mt-8"><strong>Derived secret</strong></div>
-                <div class="info-message mb-8 mt-8">
-                  This will derive the shared secret needed to decrypt the PGP
-                  message. Share this derived secret with other wallet members,
-                  and enter their derived secrets below.
+                <div class="popover-header">Derived secret</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    This will derive the shared secret needed to decrypt the PGP
+                    message. Share this derived secret with other wallet
+                    members, and enter their derived secrets below.
+                  </div>
+                  <div class="popover-warning">
+                    Keep this derived secret private. Anyone with these secrets
+                    can decrypt the message.
+                  </div>
                 </div>
               `,
             })}
@@ -498,14 +508,16 @@ export function PgpTextSigningEnterText({ onExit, onMessage }) {
         ${h(Popover, {
           triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
           children: html`
-            <div class="mb-8 mt-8"><strong>PGP Cleartext signing</strong></div>
-            <div class="info-message mb-8 mt-8">
-              This will create a PGP cleartext signed message that can be
-              verified by anyone with exported PGP public key certificate.
-            </div>
-            <div class="info-message mb-8 mt-8">
-              Note that message must be exactly the same for all wallet
-              participants to create a valid multisig signature.
+            <div class="popover-header">PGP Cleartext signing</div>
+            <div class="popover-body">
+              <div class="popover-section">
+                This will create a PGP cleartext signed message that can be
+                verified by anyone with exported PGP public key certificate.
+              </div>
+              <div class="popover-highlight">
+                Note that message must be exactly the same for all wallet
+                participants to create a valid multisig signature.
+              </div>
             </div>
           `,
         })}

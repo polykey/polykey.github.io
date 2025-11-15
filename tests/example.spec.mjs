@@ -4,7 +4,7 @@ import { mkdtemp, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-test("Basic workflow", async ({ page: page1, browser }) => {
+test("Full workflow", async ({ page: page1, browser }) => {
   await page1.goto("");
 
   const page2 = await browser.newPage();
@@ -110,24 +110,52 @@ test("Basic workflow", async ({ page: page1, browser }) => {
           }
         });
 
-        await test.step("Wallet 2 export/import", async () => {
-          const downloadPromise = page2.waitForEvent("download");
-          await page2.getByRole("button", { name: "Export" }).click();
-          const exportFilePath = await (await downloadPromise).path();
-          await page2.goto("");
+        for (const [p, pageIdx] of [page1, page2, page3, page4].map(
+          (p, i) => /** @type {const} */ ([p, i + 1])
+        )) {
+          if (pageIdx === 2 || pageIdx === 4) {
+            await test.step(`Wallet ${pageIdx} export/import`, async () => {
+              const downloadPromise = p.waitForEvent("download");
+              await p.getByRole("button", { name: "Export" }).click();
+              const exportFilePath = await (await downloadPromise).path();
+              await p.goto("");
 
-          await expect(page2.getByText("Works with PGP")).toBeVisible();
+              await expect(p.getByText("Works with PGP")).toBeVisible();
 
-          page2.on("dialog", (dialog) => {
-            console.log("DIALOG message:", dialog.message());
-            return dialog.dismiss();
-          });
-          const fileChooserPromise = page2.waitForEvent("filechooser");
-          await page2.getByRole("button", { name: "Import" }).click();
-          const fileChooser = await fileChooserPromise;
-          await fileChooser.setFiles(exportFilePath);
-          await page2.getByRole("button", { name: "W2" }).click();
-        });
+              let dialogHandled = false;
+              p.once("dialog", (dialog) => {
+                console.log(`DIALOG message:`, dialog.message());
+                dialogHandled = true;
+                return dialog.dismiss();
+              });
+              const fileChooserPromise = p.waitForEvent("filechooser");
+              await p.getByRole("button", { name: "Import" }).click();
+              const fileChooser = await fileChooserPromise;
+              await fileChooser.setFiles(exportFilePath);
+              await expect(
+                p.getByRole("button", { name: `W${pageIdx}` })
+              ).toBeVisible();
+              expect(dialogHandled).toBe(true);
+              await p.getByRole("button", { name: `W${pageIdx}` }).click();
+              if (pageIdx === 4) {
+                await p.getByRole("textbox", { name: "password" }).fill("4321");
+                await p.getByRole("button", { name: "next" }).click();
+              }
+            });
+          } else {
+            await test.step(`Wallet ${pageIdx} reload to check persistance`, async () => {
+              await p.reload();
+              await p.getByRole("button", { name: `W${pageIdx}` }).click();
+              if (pageIdx === 3) {
+                await p.getByRole("textbox", { name: "password" }).fill("1234");
+                await p.getByRole("button", { name: "next" }).click();
+              }
+              await expect(
+                p.getByRole("heading", { name: currentHeader })
+              ).toBeVisible();
+            });
+          }
+        }
 
         if (kexRound !== null) {
           await test.step(`Kex ${kexRound}`, async () => {
@@ -202,6 +230,7 @@ test("Basic workflow", async ({ page: page1, browser }) => {
     }
   });
 
+  /*
   await test.step("Reloading wallet 2 to check persistence", async () => {
     await page2.reload();
     await page2.getByRole("button", { name: "W2" }).click();
@@ -215,6 +244,7 @@ test("Basic workflow", async ({ page: page1, browser }) => {
     await page3.getByRole("button", { name: "next" }).click();
     await expect(page3.getByText("is ready")).toBeVisible();
   });
+  */
 
   let certificatePath = "";
   await test.step("Export certificate", async () => {

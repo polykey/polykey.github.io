@@ -119,23 +119,23 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
         for (const [p, pageIdx] of [page1, page2, page3, page4].map(
           (p, i) => /** @type {const} */ ([p, i + 1])
         )) {
+          const downloadPromise = p.waitForEvent("download");
+          await p.getByRole("button", { name: "⤓ Export" }).click();
+          const exportFilePath = await (await downloadPromise).path();
+          await p.goto("");
+
+          {
+            const stageFileName = path.join(
+              "tests",
+              "fixtures",
+              "tmp",
+              `W${pageIdx}-kex${kexRound || "ready"}.multisigwalletexport`
+            );
+            copyFileSync(exportFilePath, stageFileName);
+          }
+
           if (pageIdx === 2 || pageIdx === 4) {
             await test.step(`Wallet ${pageIdx} export/import`, async () => {
-              const downloadPromise = p.waitForEvent("download");
-              await p.getByRole("button", { name: "⤓ Export" }).click();
-              const exportFilePath = await (await downloadPromise).path();
-              await p.goto("");
-
-              {
-                const stageFileName = path.join(
-                  "tests",
-                  "fixtures",
-                  "tmp",
-                  `W${pageIdx}-kex${kexRound || "ready"}.multisigwalletexport`
-                );
-                copyFileSync(exportFilePath, stageFileName);
-              }
-
               await expect(p.getByText("Works with PGP")).toBeVisible();
 
               let saveToStorageDialogHandled = false;
@@ -173,23 +173,6 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
               }
             });
           } else {
-            {
-              // Just to save the wallet state for developing
-              const downloadPromise = p.waitForEvent("download");
-              await p.getByRole("button", { name: "⤓ Export" }).click();
-              const exportFilePath = await (await downloadPromise).path();
-              await p.goto("");
-
-              {
-                const stageFileName = path.join(
-                  "tests",
-                  "fixtures",
-                  "tmp",
-                  `W${pageIdx}-kex${kexRound || "ready"}.multisigwalletexport`
-                );
-                copyFileSync(exportFilePath, stageFileName);
-              }
-            }
             await test.step(`Wallet ${pageIdx} reload to check persistance`, async () => {
               await p.reload();
               await p.getByRole("button", { name: `W${pageIdx}` }).click();
@@ -248,22 +231,13 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
                       }
                       const isVisible = await p
                         .getByRole("heading", {
-                          name: isLastKexRound
-                            ? "is ready"
-                            : `round ${kexRound + 1}`,
+                          name: nextRoundHeader,
                         })
                         .isVisible();
-                      // console.info(
-                      //   `Page ${pageIdx} round ${kexRound} -> ${
-                      //     kexRound + 1
-                      //   }: ${isVisible}`
-                      // );
                       return isVisible;
                     },
                     {
-                      message: `P ${pageIdx}, expecting ${
-                        isLastKexRound ? "is ready" : `round ${kexRound + 1}`
-                      }`,
+                      message: `P ${pageIdx}, expecting ${nextRoundHeader}`,
                       timeout: 10000,
                       intervals: [100],
                     }

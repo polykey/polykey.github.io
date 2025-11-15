@@ -1,6 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { execSync, spawnSync } from "node:child_process";
-import { mkdtemp, mkdtempSync, renameSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtemp,
+  mkdtempSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -90,7 +96,7 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
     await page4.getByRole("button", { name: "Next" }).click();
 
     const kexRounds = [1, 2, 3, 4, null];
-    for (let i = 0; i < kexRounds.length - 1; i++) {
+    for (let i = 0; i < kexRounds.length; i++) {
       const kexRound = kexRounds[i];
       const nextRound = kexRounds[i + 1];
 
@@ -116,9 +122,19 @@ test("Setup 4 wallets", async ({ page: page1, browser }) => {
           if (pageIdx === 2 || pageIdx === 4) {
             await test.step(`Wallet ${pageIdx} export/import`, async () => {
               const downloadPromise = p.waitForEvent("download");
-              await p.getByRole("button", { name: "Export" }).click();
+              await p.getByRole("button", { name: "⤓ Export" }).click();
               const exportFilePath = await (await downloadPromise).path();
               await p.goto("");
+
+              {
+                const stageFileName = path.join(
+                  "tests",
+                  "fixtures",
+                  "tmp",
+                  `W${pageIdx}-kex${kexRound || "ready"}.multisigwalletexport`
+                );
+                copyFileSync(exportFilePath, stageFileName);
+              }
 
               await expect(p.getByText("Works with PGP")).toBeVisible();
 

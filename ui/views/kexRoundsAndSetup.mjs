@@ -441,24 +441,29 @@ export function KexRound({
               children: html`
                 ${currentRound <= roundsTotal - 2
                   ? html`
-                      <div class="mb-8 mt-8">
-                        <strong
-                          >Intermediate round ${currentRound} from
-                          ${roundsTotal}</strong
-                        >
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        Exchanging Diffie-Hellman secrets with other signers.
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        At this phase every sub-set of ${" "}
-                        ${wallet._m_signers.length - wallet._m_threshold + 1}
-                        (signers_amount - threshold + 1) signers need to obtain
-                        their own sub-set shared secret.
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        Because sub-set size is larger than 2, multiple rounds
-                        are needed.
+                      <div class="popover-header">Diffie-Hellman exchange</div>
+                      <div class="popover-body">
+                        <div class="popover-section">
+                          At this phase every sub-set of ${" "}
+
+                          <span class="popover-code">
+                            ${wallet._m_signers.length -
+                            wallet._m_threshold +
+                            1}
+                          </span>
+                          ${" "} signers need to obtain their own sub-set shared
+                          secret.
+                        </div>
+
+                        <div class="popover-section">
+                          Sub-set size is calculated as (signers_amount -
+                          threshold + 1).
+                        </div>
+
+                        <div class="popover-highlight">
+                          Multi-party Diffie–Hellman key exchange is used to
+                          derive shared secrets between sub-sets of signers.
+                        </div>
                       </div>
                     `
                   : currentRound == roundsTotal - 1

@@ -13,27 +13,37 @@ test("Basic workflow", async ({ page: page1, browser }) => {
   const page3 = await browser.newPage();
   await page3.goto("");
 
+  const page4 = await browser.newPage();
+  await page4.goto("");
+
   await test.step("Setup wallets", async () => {
     // Expect a title "to contain" a substring.
-    for (const [page, name, privKey, privSigningKey] of /** @type {const} */ ([
+    for (const [
+      page,
+      name,
+      privKey,
+      privSigningKey,
+      password,
+      saveToLocal,
+    ] of /** @type {const} */ ([
       [
         page1,
         "W1",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb",
+        "",
+        true,
       ],
       [
         page2,
         "W2",
         "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccdd",
+        "",
+        false,
       ],
-      [
-        page3,
-        "W3",
-        "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138409",
-        "d91dcc2ced89561757b66264705b46f4817f5aeb385fe27b9d22013c1a138419",
-      ],
+      [page3, "W3", "", "", "1234", true],
+      [page4, "W4", "", "", "4321", false],
     ])) {
       await expect(page).toHaveTitle(/Poly Key/);
 
@@ -41,26 +51,48 @@ test("Basic workflow", async ({ page: page1, browser }) => {
 
       await page.getByRole("textbox", { name: "name" }).fill(name);
 
-      await page.getByText("Generate private keys").click();
+      if (privKey && privSigningKey) {
+        await page.getByText("Generate private keys").click();
+        await page.getByRole("textbox", { name: "private" }).fill(privKey);
+        await page
+          .getByRole("textbox", { name: "signing" })
+          .fill(privSigningKey);
+      }
 
-      await page.getByRole("textbox", { name: "private" }).fill(privKey);
-      await page.getByRole("textbox", { name: "signing" }).fill(privSigningKey);
+      if (password) {
+        await page.getByPlaceholder("Enter encryption").fill(password);
+        await page.getByPlaceholder("Repeat encryption").fill(password);
+      }
+
+      if (!saveToLocal) {
+        await page.getByText("Save in browser").click();
+      }
+
+      if (saveToLocal) {
+        expect(
+          page.getByRole("checkbox", { name: "Save in browser" })
+        ).toBeChecked();
+      } else {
+        expect(
+          page.getByRole("checkbox", { name: "Save in browser" })
+        ).not.toBeChecked();
+      }
     }
 
-    await page3.getByPlaceholder("Enter encryption").fill("1234");
-    await page3.getByPlaceholder("Repeat encryption").fill("1234");
-
-    for (const p of [page1, page2, page3]) {
+    for (const p of [page1, page2, page3, page4]) {
       await p.getByRole("button", { name: "Next" }).click();
     }
 
     await page3.getByRole("textbox").fill("1234");
     await page3.getByRole("button", { name: "Next" }).click();
 
-    for (const kexRound of [1, 2, 3]) {
+    await page4.getByRole("textbox").fill("4321");
+    await page4.getByRole("button", { name: "Next" }).click();
+
+    for (const kexRound of [1, 2, 3, 4]) {
       await test.step("Key exchange round " + kexRound, async () => {
         await test.step("Wait for headers " + kexRound, async () => {
-          for (const p of [page1, page2, page3]) {
+          for (const p of [page1, page2, page3, page4]) {
             await expect(
               p.getByRole("heading", { name: `round ${kexRound}` })
             ).toBeVisible();
@@ -76,23 +108,29 @@ test("Basic workflow", async ({ page: page1, browser }) => {
         const msg3 = await page3
           .getByRole("textbox", { name: "your" })
           .inputValue();
+        const msg4 = await page4
+          .getByRole("textbox", { name: "your" })
+          .inputValue();
 
-        // console.info({ msg1, msg2, msg3, kexRound });
+        // console.info({ msg1, msg2, msg3, msg4, kexRound });
 
-        for (const p of [page1, page2, page3]) {
+        for (const p of [page1, page2, page3, page4]) {
           await p
             .getByRole("textbox", { name: "other" })
-            .fill([msg1, msg2, msg3].join("\n"));
+            .fill([msg1, msg2, msg3, msg4].join("\n"));
         }
 
         if (kexRound === 1) {
-          for (const p of [page1, page2, page3]) {
-            await p.getByText("2-of-3").click();
+          for (const p of [page1, page2, page3, page4]) {
+            await p.getByText("2-of-4").click();
           }
         }
 
-        for (const p of [page1, page2, page3]) {
-          const pageIdx = [page1, page2, page3].indexOf(p) + 1;
+        for (const [p, pageIdx] of [page1, page2, page3, page4].map(
+          (p, i) => /** @type {const} */ ([p, i + 1])
+        )) {
+          const isLastRound = kexRound === 4;
+
           await test.step(`Page ${pageIdx} click Next on round ${kexRound}`, async () => {
             // Need to poll because wallet is saving previous state, it takes time
             // Very hacky
@@ -105,8 +143,7 @@ test("Basic workflow", async ({ page: page1, browser }) => {
                   }
                   const isVisible = await p
                     .getByRole("heading", {
-                      name:
-                        kexRound === 3 ? "is ready" : `round ${kexRound + 1}`,
+                      name: isLastRound ? "is ready" : `round ${kexRound + 1}`,
                     })
                     .isVisible();
                   // console.info(
@@ -117,7 +154,9 @@ test("Basic workflow", async ({ page: page1, browser }) => {
                   return isVisible;
                 },
                 {
-                  message: `P ${pageIdx}, wait next ${kexRound + 1}`,
+                  message: `P ${pageIdx}, expecting ${
+                    isLastRound ? "is ready" : `round ${kexRound + 1}`
+                  }`,
                   timeout: 10000,
                   intervals: [100],
                 }

@@ -111,7 +111,22 @@ test("Basic workflow", async ({ page: page1, browser }) => {
         });
 
         await test.step("Wallet 2 export/import", async () => {
-          //asdasd
+          const downloadPromise = page2.waitForEvent("download");
+          await page2.getByRole("button", { name: "Export" }).click();
+          const exportFilePath = await (await downloadPromise).path();
+          await page2.goto("");
+
+          await expect(page2.getByText("Works with PGP")).toBeVisible();
+
+          page2.on("dialog", (dialog) => {
+            console.log("DIALOG message:", dialog.message());
+            return dialog.dismiss();
+          });
+          const fileChooserPromise = page2.waitForEvent("filechooser");
+          await page2.getByRole("button", { name: "Import" }).click();
+          const fileChooser = await fileChooserPromise;
+          await fileChooser.setFiles(exportFilePath);
+          await page2.getByRole("button", { name: "W2" }).click();
         });
 
         if (kexRound !== null) {

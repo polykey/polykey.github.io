@@ -468,34 +468,37 @@ export function KexRound({
                     `
                   : currentRound == roundsTotal - 1
                   ? html`
-                      <div class="mb-8 mt-8">
-                        <strong
-                          >Pre-final round ${currentRound} from
-                          ${roundsTotal}</strong
-                        >
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        Each sub-set of signers claim their public key of their
-                        shared secret. After this round everyone will be able to
-                        construct the final public key.
+                      <div class="popover-header">Pre-final round</div>
+                      <div class="popover-body">
+                        <div class="popover-section">
+                          Each sub-set of signers claim their public key of
+                          their shared secret.
+                        </div>
+
+                        <div class="popover-section">
+                          Sub-set size is calculated as (signers_amount -
+                          threshold + 1).
+                        </div>
+
+                        <div class="popover-highlight">
+                          After this round everyone will be able to construct
+                          the final public key.
+                        </div>
                       </div>
                     `
                   : html`
-                      <div class="mb-8 mt-8">
-                        <strong
-                          >Final round ${currentRound} from
-                          ${roundsTotal}</strong
-                        >
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        Exchanging completed public key to verify that
-                        everything went well. This round is not nessesary to
-                        complete the wallet setup, but it is implemented in
-                        Monero multisig protocol for safety.
-                      </div>
-                      <div class="info-message mb-8 mt-8">
-                        Messages for this round contains the same data and this
-                        data is public keys.
+                      <div class="popover-header">Final round</div>
+                      <div class="popover-body">
+                        <div class="popover-section">
+                          Verification round. This round is not nessesary to
+                          complete the wallet setup, but it is implemented in
+                          Monero multisig protocol for safety.
+                        </div>
+
+                        <div class="popover-highlight">
+                          Messages from all participants for this round contains
+                          the same data: common public key.
+                        </div>
                       </div>
                     `}
               `,
@@ -515,15 +518,19 @@ export function KexRound({
             ${h(Popover, {
               triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
-                <div class="mb-8 mt-8">
-                  <strong>Key exchange messages</strong>
-                </div>
+                <div class="popover-header">Key exchange messages</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    Data from all other participants is combined.
+                  </div>
 
-                <div class="info-message mb-8 mt-8">
-                  Clicking "next" will do the same as doing ${"`"}
-                  <span class="code"
-                    >exchange_multisig_keys msg1 msg2 ... msgN</span
-                  >${"`"} in the Monero Wallet CLI.
+                  <div class="popover-section">
+                    Clicking "next" will do the same as doing
+                    <span class="popover-code"
+                      >exchange_multisig_keys msg1 msg2 ... msgN</span
+                    >
+                    in the Monero Wallet CLI.
+                  </div>
                 </div>
               `,
             })}
@@ -664,26 +671,28 @@ export function KexRound1({
             ${h(Popover, {
               triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
-                <div class="mb-8 mt-8"><strong>Round 1 message:</strong></div>
-                <div class="info-message mb-8 mt-8">
-                  This message contains two keys: your main public key and
-                  private view key which we use as username. Private view key is
-                  not used for anything here except identification.
-                </div>
-                <div class="info-message mb-8 mt-8">
-                  Your main private key is never included into any messages and
-                  always stays secret.
-                </div>
-                <div class="info-message mb-8 mt-8">
-                  The message is also signed with your private key. Because
-                  signature involves random data, the message will be slightly
-                  different each time, but the actual content contains the same.
-                </div>
-                <div class="info-message mb-8 mt-8">
-                  This message is the same as the one you get from ${"`"}<span
-                    class="code"
-                    >prepare_multisig</span
-                  >${"` "} in the Monero Wallet CLI.
+                <div class="popover-header">Round 1 message</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    This message contains two keys: your main public key and
+                    private view key which we use as username. Private view key
+                    is not used for anything here except identification.
+                  </div>
+                  <div class="popover-section">
+                    Your main private key is never included into any messages
+                    and always stays secret.
+                  </div>
+                  <div class="popover-section">
+                    The message is also signed with your private key. Because
+                    signature involves random data, the message will be slightly
+                    different each time, but the actual content contains the
+                    same.
+                  </div>
+                  <div class="popover-highlight">
+                    This message is the same as the one you get from
+                    <span class="popover-code">prepare_multisig</span> command
+                    in the Monero Wallet CLI.
+                  </div>
                 </div>
               `,
             })}
@@ -705,15 +714,17 @@ export function KexRound1({
             ${h(Popover, {
               triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
-                <div class="mb-8 mt-8"><strong>Round 1 messages</strong></div>
-
-                <div class="info-message mb-8 mt-8">
-                  Clicking "next" will do the same as doing ${"`"}
-                  <span class="code"
-                    >make_multisig ${threshold} msg1 msg2 ... msgN</span
-                  >${"`"} in the Monero Wallet CLI. ${threshold} here is the
-                  number of signers required to sign a transaction which you can
-                  choose below.
+                <div class="popover-header">Round 1 messages</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    There will be several rounds of key exchange messages
+                  </div>
+                  <div class="popover-highlight">
+                    Clicking "next" will do the same as doing${" "}
+                    <span class="popover-code"
+                      >make_multisig ${threshold} msg1 msg2 ... msgN</span
+                    >${" "} command in the Monero Wallet CLI.
+                  </div>
                 </div>
               `,
             })}
@@ -743,16 +754,20 @@ export function KexRound1({
             ${h(Popover, {
               triggerLabel: html`<span class="info-icon ml-8 mr-8">ℹ︎</span>`,
               children: html`
-                <div class="mb-8 mt-8"><strong>Threshold</strong></div>
-
-                <div class="info-message mb-8 mt-8">
-                  This controls how many members are required to sign or decrypt
-                  something.
-                </div>
-
-                <div class="info-message mb-8 mt-8">
-                  This value must be the same for all members of the multisig
-                  wallet, otherwise the wallet setup will fail.
+                <div class="popover-header">Threshold</div>
+                <div class="popover-body">
+                  <div class="popover-section">
+                    This controls how many members are required to sign or
+                    decrypt something.
+                  </div>
+                  <div class="popover-section">
+                    This value must be the same for all members of the multisig
+                    wallet, otherwise the wallet setup will fail.
+                  </div>
+                  <div class="popover-highlight">
+                    A threshold of T in a wallet with N members requires (N - T
+                    + 2) key exchange rounds to complete the setup.
+                  </div>
                 </div>
               `,
             })}

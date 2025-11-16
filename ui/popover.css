@@ -46,6 +46,8 @@
   border: none;
   padding: 0;
   cursor: pointer;
+  font: inherit;
+  color: inherit;
 }
 
 /* The caret */

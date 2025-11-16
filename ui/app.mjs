@@ -388,14 +388,16 @@ export function App() {
                   - Create aggregated cryptographic Ed25519/X25519 keys
                 </p>
                 <p class="lead mb-8">
-                  - Sign and decrypt with a threshold — not all members required
+                  - Sign and decrypt with a threshold - not all members required
                 </p>
                 <p class="lead mb-8">- Designed for zero-trust collaboration</p>
                 <p class="lead mb-8">
                   - The final private key is never known to anyone
                 </p>
                 <p class="lead mb-8">- Works with PGP</p>
-                <p class="lead mb-8">- Based on Monero Multisig</p>
+                <p class="lead mb-8">
+                  - Uses Monero's multisig Distributed Key Generation protocol
+                </p>
               `
             : html`
                 <p class="lead mb-8">
